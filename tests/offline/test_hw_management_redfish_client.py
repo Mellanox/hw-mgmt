@@ -555,45 +555,51 @@ class TestBMCAccessorGetIPAddr:
 
 
 class TestBMCAccessorPasswordGeneration:
-    """Tests for get_login_password() on V.7.0040.4400 (13-char TPM cipher)."""
+    """Tests for get_login_password() and legacy password handling"""
 
     def test_medium_modern_platform_password(self, temp_dir):
-        """Medium: Generate 13-char password from TPM symcipher"""
-        # Hex-only symcipher that passes variety/monotonic/consecutive checks
-        tpm_output = 'symcipher: a1c3e5709b2f1e2d3c4b5a69870'
+        """Medium: Generate base64 password for modern platform"""
         mock_run = MagicMock(return_value=MagicMock(
             returncode=0,
-            stdout=tpm_output,
+            stdout='symcipher: abc123def456789012345678',
             stderr=''
         ))
 
-        # Patch run only — keep real subprocess.CalledProcessError for except clauses
+        # Patch run only - keep real subprocess.CalledProcessError for except clauses
         with patch('hw_management_redfish_client.subprocess.run', mock_run), \
-                patch('os.makedirs'), patch('os.remove'), \
+                patch('builtins.open', mock_open(read_data='N5100_PLATFORM')), \
                 patch.object(BMCAccessor, 'get_ip_addr', return_value='10.0.1.1'):
             accessor = BMCAccessor()
             password = accessor.get_login_password()
 
             assert isinstance(password, str)
-            assert len(password) == 13
-            assert password.endswith('A!')
+            assert base64.b64decode(password) == bytes.fromhex('abc123def456789012345678')
 
     def test_complex_legacy_platform_password(self, temp_dir):
-        """Complex: Same TPM path on this branch (no separate legacy helper)."""
-        tpm_output = 'symcipher: a1c3e5709b2f1e2d3c4b5a69870'
+        """Complex: Generate 13-char password for legacy platform (N5xxx_LD)"""
+        # Hex-only symcipher that passes variety/monotonic/consecutive checks
         mock_run = MagicMock(return_value=MagicMock(
             returncode=0,
-            stdout=tpm_output,
+            stdout='symcipher: a1c3e5709b2f1e2d3c4b5a69870',
             stderr=''
         ))
 
         with patch('hw_management_redfish_client.subprocess.run', mock_run), \
+                patch('builtins.open', mock_open(read_data='N5100_LD')), \
                 patch('os.makedirs'), patch('os.remove'), \
                 patch.object(BMCAccessor, 'get_ip_addr', return_value='10.0.1.1'):
             accessor = BMCAccessor()
             password = accessor.get_login_password()
+
             assert len(password) == 13
             assert password.endswith('A!')
+
+    def test_medium_platform_name_unreadable(self):
+        """Medium: Missing DMI product name raises a clear error"""
+        with patch('builtins.open', side_effect=FileNotFoundError), \
+                patch.object(BMCAccessor, 'get_ip_addr', return_value='10.0.1.1'):
+            with pytest.raises(Exception, match='no platform name found'):
+                BMCAccessor()
 
     def test_complex_password_generation_failure(self, mock_subprocess):
         """Complex: Handle TPM command failure"""
