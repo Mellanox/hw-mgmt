@@ -529,19 +529,19 @@ class TestBMCAccessorInitialization:
 
 
 class TestBMCAccessorGetIPAddr:
-    """Tests for get_ip_addr() method (V.7.0040.4400: CONFIG_DB bmc_addr)."""
+    """Tests for get_ip_addr() method"""
 
     def test_simple_default_ip(self, mock_subprocess):
-        """Simple: Return BMC_INTERNAL_IP_ADDR when redis lookup fails"""
+        """Simple: Return 0.0.0.0 when usb0 has no address"""
         mock_subprocess.run.return_value = MagicMock(returncode=1, stdout='', stderr='')
 
         with patch.object(BMCAccessor, 'get_login_password', return_value='****'):
             accessor = BMCAccessor()
             ip = accessor.get_ip_addr()
-            assert ip == BMCAccessor.BMC_INTERNAL_IP_ADDR
+            assert ip == "0.0.0.0"
 
     def test_medium_usb0_ip(self, mock_subprocess):
-        """Medium: Return BMC IP from CONFIG_DB bmc_addr when present"""
+        """Medium: Derive BMC IP from usb0 address (last byte replaced with 1)"""
         mock_subprocess.run.return_value = MagicMock(
             returncode=0,
             stdout='192.168.1.100\n',
@@ -551,7 +551,7 @@ class TestBMCAccessorGetIPAddr:
         with patch.object(BMCAccessor, 'get_login_password', return_value='****'):
             accessor = BMCAccessor()
             ip = accessor.get_ip_addr()
-            assert ip == '192.168.1.100'
+            assert ip == '192.168.1.1'
 
 
 class TestBMCAccessorPasswordGeneration:
