@@ -568,6 +568,8 @@ class TestBMCAccessorPasswordGeneration:
         # Patch run only - keep real subprocess.CalledProcessError for except clauses
         with patch('hw_management_redfish_client.subprocess.run', mock_run), \
                 patch('builtins.open', mock_open(read_data='N5100_PLATFORM')), \
+                patch.object(BMCAccessor, '_acquire_lock', return_value=123), \
+                patch.object(BMCAccessor, '_release_lock'), \
                 patch.object(BMCAccessor, 'get_ip_addr', return_value='10.0.1.1'):
             accessor = BMCAccessor()
             password = accessor.get_login_password()
@@ -587,6 +589,8 @@ class TestBMCAccessorPasswordGeneration:
         with patch('hw_management_redfish_client.subprocess.run', mock_run), \
                 patch('builtins.open', mock_open(read_data='N5100_LD')), \
                 patch('os.makedirs'), patch('os.remove'), \
+                patch.object(BMCAccessor, '_acquire_lock', return_value=123), \
+                patch.object(BMCAccessor, '_release_lock'), \
                 patch.object(BMCAccessor, 'get_ip_addr', return_value='10.0.1.1'):
             accessor = BMCAccessor()
             password = accessor.get_login_password()
@@ -597,8 +601,10 @@ class TestBMCAccessorPasswordGeneration:
     def test_medium_platform_name_unreadable(self):
         """Medium: Missing DMI product name raises a clear error"""
         with patch('builtins.open', side_effect=FileNotFoundError), \
+                patch.object(BMCAccessor, '_acquire_lock', return_value=123), \
+                patch.object(BMCAccessor, '_release_lock'), \
                 patch.object(BMCAccessor, 'get_ip_addr', return_value='10.0.1.1'):
-            with pytest.raises(Exception, match='no platform name found'):
+            with pytest.raises(Exception, match='No platform name found'):
                 BMCAccessor()
 
     def test_complex_password_generation_failure(self, mock_subprocess):
