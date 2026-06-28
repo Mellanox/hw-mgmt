@@ -161,19 +161,18 @@ class TestBMCAccessorLogin(unittest.TestCase):
         print(f'cmd: {cmd}')
         # self.custom_sleep_with_ping(5)
 
-        process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=True, text=True)
-        stdout, stderr = process.communicate()
-        # self.custom_sleep_with_ping(5)
-        # print(f'try once again...')
-        # print(f'{cmd}')
-        # process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=True, text=True)
-        # stdout, stderr = process.communicate()
-        # print(stdout)
-        # print(stderr)
-        if process.returncode == 0:
-            ret = RedfishClient.ERR_CODE_OK
-        else:
-            ret = RedfishClient.ERR_CODE_GENERIC_ERROR
+        # cmd is a curl config: pass it to curl on stdin (-K -), not to a shell.
+        # exec_curl_cmd is not used, it requires a login token and this request
+        # authenticates with user:password. The config uses https, retry with
+        # http as the BMC may serve only that.
+        ret = RedfishClient.ERR_CODE_GENERIC_ERROR
+        for scheme in ('https', 'http'):
+            cfg = cmd.replace('https://', f'{scheme}://', 1)
+            process = subprocess.run([BMCAccessor.CURL_PATH, '-K', '-'], input=cfg,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            if process.returncode == 0:
+                ret = RedfishClient.ERR_CODE_OK
+                break
 
         return ret
 
