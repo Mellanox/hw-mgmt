@@ -578,7 +578,7 @@ class TestBMCAccessorPasswordGeneration:
             assert base64.b64decode(password) == bytes.fromhex('abc123def456789012345678')
 
     def test_complex_legacy_platform_password(self, temp_dir):
-        """Complex: Generate 13-char password for legacy platform (N5xxx_LD)"""
+        """Complex: Generate 13-char password for legacy platform (N51XX_LD)"""
         # Hex-only symcipher that passes variety/monotonic/consecutive checks
         mock_run = MagicMock(return_value=MagicMock(
             returncode=0,
