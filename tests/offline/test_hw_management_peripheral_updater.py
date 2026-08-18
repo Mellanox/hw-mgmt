@@ -727,7 +727,19 @@ class TestUtilityFunctions(unittest.TestCase):
         with patch('hw_management_peripheral_updater.run_shell_cmd', return_value=(0, "")) as mock_cmd:
             peripheral_module.run_graceful_pwr_off_event(None, "1")
 
-        self.assertEqual(mock_cmd.call_count, 2)
+        # logger, then NVMe ready helper in the foreground, then the hotplug event
+        self.assertEqual(mock_cmd.call_count, 3)
+        commands = [call[0][0] for call in mock_cmd.call_args_list]
+        self.assertEqual(commands, [
+            "logger",
+            "/usr/bin/hw-management-bmc-nvme-ready.sh",
+            "/usr/bin/hw-management-chassis-events.sh",
+        ])
+        mock_cmd.assert_any_call(
+            "/usr/bin/hw-management-bmc-nvme-ready.sh",
+            [],
+            timeout=5.0,
+        )
         mock_cmd.assert_any_call(
             "/usr/bin/hw-management-chassis-events.sh",
             ["hotplug-event", "GRACEFUL_PWR_OFF", "1"],
@@ -750,6 +762,7 @@ class TestUtilityFunctions(unittest.TestCase):
         self.assertEqual(mock_cmd.call_count, 1)
         commands = [call[0][0] for call in mock_cmd.call_args_list]
         self.assertNotIn("logger", commands)
+        self.assertNotIn("/usr/bin/hw-management-bmc-nvme-ready.sh", commands)
 
     def test_run_cmd_with_command_list(self):
         """Test run_cmd executes list of commands"""
