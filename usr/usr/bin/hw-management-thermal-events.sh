@@ -904,16 +904,8 @@ if [ "$1" == "add" ]; then
 		psu_addr=$(< $config_path/"$psu_name"_i2c_addr)
 		psu_eeprom_addr=$(printf '%02x\n' $((psu_addr - 8)))
 		eeprom_name="$psu_name"_info
-		if [ "$dmi_board_name" == "VMOD0014" ]; then
-			eeprom_file=/sys/devices/pci0000:00/*/NVSN2201:*/i2c_mlxcpld.1/i2c-1/i2c-$bus/$bus-00$psu_eeprom_addr/eeprom
-		else
-			arch=$(uname -m)
-			if [ "$arch" = "aarch64" ]; then
-				eeprom_file=/sys/devices/platform/MLNXBF49:00/i2c_mlxcpld.2/i2c-2/i2c-$bus/$bus-00$psu_eeprom_addr/eeprom
-			else
-				eeprom_file=/sys/devices/platform/mlxplat/i2c_mlxcpld.1/i2c-1/i2c-$bus/$bus-00$psu_eeprom_addr/eeprom
-			fi
-		fi
+		# PSU EEPROM sits on the same I2C adapter as the PSU controller.
+		eeprom_file=$(dirname "$busdir")/$bus-00$psu_eeprom_addr/eeprom
 		# Verify if PS unit is equipped with EEPROM. If yes – connect driver.
 		i2cget -f -y "$bus" 0x$psu_eeprom_addr 0x0 > /dev/null 2>&1
 		cmd_status=$?
