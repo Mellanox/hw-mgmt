@@ -19,8 +19,8 @@ Signed-off-by: Felix Radensky <fradensky@nvidia.com>
 ---
  drivers/platform/mellanox/Kconfig          |  10 +
  drivers/platform/mellanox/Makefile         |   1 +
- drivers/platform/mellanox/nvsw-host-nvl6.c | 739 +++++++++++++++++++++
- 3 files changed, 750 insertions(+)
+ drivers/platform/mellanox/nvsw-host-nvl6.c | 746 +++++++++++++++++++++
+ 3 files changed, 757 insertions(+)
  create mode 100644 drivers/platform/mellanox/nvsw-host-nvl6.c
 
 diff --git a/drivers/platform/mellanox/Kconfig b/drivers/platform/mellanox/Kconfig
@@ -61,7 +61,7 @@ new file mode 100644
 index 000000000000..0246a81b2d63
 --- /dev/null
 +++ b/drivers/platform/mellanox/nvsw-host-nvl6.c
-@@ -0,0 +1,739 @@
+@@ -0,0 +1,746 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +/*
 + * Nvidia NVL6 host platform driver
@@ -720,6 +720,13 @@ index 000000000000..0246a81b2d63
 +		.matches = {
 +			DMI_MATCH(DMI_BOARD_NAME, "VMOD0023"),
 +			DMI_EXACT_MATCH(DMI_PRODUCT_SKU, "HI185"),
++		},
++	},
++	{
++		.callback = nvsw_host_dmi_nvl6_switch_matched,
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "VMOD0023"),
++			DMI_EXACT_MATCH(DMI_PRODUCT_SKU, "HI204"),
 +		},
 +	},
 +	{ }
