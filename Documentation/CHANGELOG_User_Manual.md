@@ -9,6 +9,23 @@
 
 Section links in Rev. 3.2.6 and later point to the manual heading. Entries from Rev. 3.2.5 and earlier keep the section numbers that the manual used when they were written. The manual no longer numbers its headings.
 
+### Rev. 3.2.18 - November 22, 2026
+
+#### Changed: N51XX_LD and N5500_LD I2C bus numbering
+
+**Affected platforms:** N5100_LD, N5110_LD, N5112_LD (HI162, HI166, HI167, HI169, HI170) and N5500_LD (HI176). hw-mgmt no longer loads `i2c_asf` and no longer instantiates an MCTP device on it, so `config/mctp_addr` and `config/mctp_bus` are not created. `i2c_designware_platform` is loaded early from `modules-load.d`. `config/i2c_bus_offset` is 0, and all bus numbers used by hw-mgmt are the real I2C adapter numbers. The VPD EEPROM moves from `i2c-2` to `i2c-1`, and the `/dev/i2c-8` link to the VPD bus is no longer created.
+
+**User manual updates:**
+
+| Area | Change |
+|------|--------|
+| [BMC status](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#bmc-status) | MCTP address and MCTP bus sections removed |
+| [i2c-designware](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#i2c-designware), [i2c-asf](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#i2c-asf) | Describe early DesignWare loading through `hw-management-process-blacklist.sh`; `i2c_asf` is not loaded |
+
+**Validation source:** `n51xxld_specific()` and `load_modules()` in `usr/usr/bin/hw-management.sh`, `usr/usr/local/bin/hw-management-process-blacklist.sh`, `usr/usr/bin/hw-management-devtree.sh`.
+
+---
+
 ### Rev. 3.2.17 - November 22, 2026
 
 #### Removed: N5240_LD (HI177) support

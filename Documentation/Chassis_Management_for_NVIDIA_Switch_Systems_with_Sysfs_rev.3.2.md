@@ -1,10 +1,13 @@
 # What changed in this revision
 
-Rev. 3.2.17, November 2026. Revisions through 3.2.16 are in the
+Rev. 3.2.18, November 2026. Revisions through 3.2.17 are in the
 [user manual changelog](CHANGELOG_User_Manual.md).
 
-- N5240_LD (HI177) is no longer supported. It never went to production, and it is removed from
-  every platform list and note in this manual.
+- N51XX_LD and N5500_LD no longer load the [i2c-asf](#i2c-asf) driver, and hw-mgmt no longer
+  instantiates an MCTP device on it, so `config/mctp_addr` and `config/mctp_bus` are removed.
+  [i2c-designware](#i2c-designware) is loaded early from `modules-load.d`, as on N6100_LD.
+- On N51XX_LD and N5500_LD, `config/i2c_bus_offset` is 0 and the hw-mgmt bus numbers are the
+  real I2C adapter numbers. The VPD EEPROM moves from `i2c-2` to `i2c-1`.
 
 # Introduction
 
@@ -84,7 +87,6 @@ Example layouts: **`bmc/examples/hw-management-bmc-thermal-sysfs.txt`** (deliver
 | `system/bmc_present` | GPIO symlink (host `hw-management.sh` platform GPIO mapping) | Host |
 | `system/bmc_to_cpu_ctrl` | **mlxreg-io** on CPU (`mlxplat`; same tree) | Host |
 | `system/cpu_mctp_ready` | **mlxreg-io** on CPU (same tree) | Host |
-| `config/mctp_addr`, `config/mctp_bus` | Written by `hw-management.sh` when platform defines MCTP (e.g. N5110) | Host |
 
 Do not assume host ASIC/PSU/fan thermal nodes exist on the BMC image, or that BMC `cpu_temp_*`
 nodes exist on the CPU image — check `$bsp_path` on the target root filesystem.
@@ -6793,8 +6795,8 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Read
 ## BMC status
 
 Sections [BMC present](#bmc-present) and [BMC to CPU control](#bmc-to-cpu-control) describe **host-CPU** views of BMC presence and I2C ownership
-(`hw-management.sh` / platform GPIO and mlxreg-io). [MCTP address](#mctp-address), [MCTP bus](#mctp-bus) and [MCTP ready](#mctp-ready) are
-**host** config/status for MCTP setup where the platform defines it (`hw-management.sh`).
+(`hw-management.sh` / platform GPIO and mlxreg-io). [MCTP ready](#mctp-ready) is a **host** status
+register exposed by mlxreg-io.
 
 On the **BMC** image, `bmc_to_cpu_ctrl` also appears under `$bsp_path/system/` via the
 **mlxreg-io** `regio` handler (see `bmc/examples/hw-management-bmc-system-sysfs.txt`).
@@ -6833,46 +6835,6 @@ Description & \multicolumn{3}{p{0.735\linewidth}}{I2C bus ownership between BMC 
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read/Write (platform-dependent)} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{1.0} \\
 Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\texttt{\small cat \$bsp\_path/system/bmc\_to\_cpu\_ctrl}} \\
-\bottomrule
-\end{tabular}
-\end{minipage}
-\vspace{3mm}
-```
-
-### MCTP address
-
-```{=latex}
-\begin{minipage}{\linewidth}
-\small
-\begin{tabular}{@{}>{\bfseries}p{0.20\linewidth} p{0.245\linewidth} p{0.245\linewidth} p{0.245\linewidth}@{}}
-\toprule
-Stack & \multicolumn{3}{p{0.735\linewidth}}{Host (\texttt{\small hw-management.sh} writes when platform defines MCTP, e.g. N5110)} \\
-Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/config/mctp\_addr}} \\
-\midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{MCTP I2C client address used during host init to instantiate the MCTP device on \texttt{\small mctp\_bus}.} \\
-Access & \multicolumn{3}{p{0.735\linewidth}}{Read only (after init)} \\
-Release version & \multicolumn{3}{p{0.735\linewidth}}{1.0} \\
-Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\texttt{\small cat \$bsp\_path/config/mctp\_addr}} \\
-\bottomrule
-\end{tabular}
-\end{minipage}
-\vspace{3mm}
-```
-
-### MCTP bus
-
-```{=latex}
-\begin{minipage}{\linewidth}
-\small
-\begin{tabular}{@{}>{\bfseries}p{0.20\linewidth} p{0.245\linewidth} p{0.245\linewidth} p{0.245\linewidth}@{}}
-\toprule
-Stack & \multicolumn{3}{p{0.735\linewidth}}{Host} \\
-Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/config/mctp\_bus}} \\
-\midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{I2C bus number for MCTP client binding during host init.} \\
-Access & \multicolumn{3}{p{0.735\linewidth}}{Read only (after init)} \\
-Release version & \multicolumn{3}{p{0.735\linewidth}}{1.0} \\
-Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\texttt{\small cat \$bsp\_path/config/mctp\_bus}} \\
 \bottomrule
 \end{tabular}
 \end{minipage}
@@ -7496,11 +7458,11 @@ Kernel module `i2c-i801` (`drivers/i2c/busses/i2c-i801.c`). `MODULE_DESCRIPTION`
 
 ### i2c-designware
 
-Kernel module `i2c_designware_platform` (`drivers/i2c/busses/i2c-designware-platdrv.c`). `MODULE_DESCRIPTION` is "Synopsys DesignWare I2C bus adapter". `hw-management.sh` runs `modprobe i2c_designware_platform` for SKUs HI162, HI166, HI167, HI169, HI170, and HI176 (N51XX_LD), and on AMD SNW CPUs.
+Kernel module `i2c_designware_platform` (`drivers/i2c/busses/i2c-designware-platdrv.c`). `MODULE_DESCRIPTION` is "Synopsys DesignWare I2C bus adapter". On SKUs HI162, HI166, HI167, HI169, HI170, HI176, HI180, HI181, HI182, HI183, HI186, HI187, HI188, HI193, HI194, HI195, HI198 and HI202, `hw-management-process-blacklist.sh` removes it from the blacklist and adds it to the top of `modules-load.d`, so it is loaded early and its adapters get the lowest bus numbers. On other AMD SNW systems `hw-management.sh` runs `modprobe i2c_designware_platform` before probing the SODIMM temperature sensors.
 
 ### i2c-asf
 
-hw-mgmt adds `drivers/i2c/busses/i2c-asf.c` in the Linux 6.12 kernel patch `0054-i2c-asf-Introduce-MCTP-support-over-ASF-controller.patch`. `MODULE_DESCRIPTION` is "ASF SMBus driver". `hw-management.sh` runs `modprobe i2c_asf` for SKUs HI162, HI166, HI167, HI169, HI170, and HI176 (N51XX_LD); see `config/mctp_bus` and `config/mctp_addr` in [BMC status](#bmc-status). It is enabled by `CONFIG_I2C_ASF`.
+hw-mgmt adds `drivers/i2c/busses/i2c-asf.c` in the Linux 6.12 kernel patch `0054-i2c-asf-Introduce-MCTP-support-over-ASF-controller.patch`. `MODULE_DESCRIPTION` is "ASF SMBus driver". It is enabled by `CONFIG_I2C_ASF`, but hw-mgmt does not load it: `i2c_asf` is blacklisted in `/etc/modprobe.d/hw-management.conf`.
 
 ## Other modules
 

@@ -114,9 +114,6 @@ minimal_unsupported=0
 dummy_psus_supported=0
 sed_pba_guid=0d1d8ac9-9958-4e34-aae6-5236e3232bb5
 
-mctp_bus=""
-mctp_addr=""
-
 # Topology description and driver specification for ambient sensors and for
 # ASIC I2C driver per system class. Specific system class is obtained from DMI
 # tables.
@@ -133,6 +130,7 @@ ng800_cpu_bus_offset=34
 xdr_cpu_bus_offset=66
 q3401_cpu_bus_offset=67
 smart_switch_cpu_bus_offset=34
+n51xx_cpu_bus_offset=63
 
 connect_table=()
 named_busses=()
@@ -586,36 +584,18 @@ smart_switch_dpu_dynamic_i2c_bus_connect_table=( \
 	mp2975 0x0 0x69 dpu_voltmon1 \
 	mp2975 0x0 0x6a dpu_voltmon2)
 
-# Just for possible initial step without SMBios alternative BOM string
-n5110ld_base_connect_table=( lm5066 0x16 5 \
-	pmbus 0x10 5 \
-	pmbus 0x11 5 \
-	pmbus 0x12 5 \
-	pmbus 0x13 5 \
-	24c512 0x51 5 \
-	adt75 0x49 7 \
-	adt75 0x4a 8 \
-	adt75 0x4b 8)
+so_cartridge_eeprom_connect_table=( 24c02 0x50 55 cable_cartridge1_eeprom \
+	24c02 0x50 56 cable_cartridge2_eeprom \
+	24c02 0x50 57 cable_cartridge3_eeprom \
+	24c02 0x50 58 cable_cartridge4_eeprom)
 
-n5110ld_dynamic_i2c_bus_connect_table=( mp2891 0x66 6 voltmon1 \
-	mp2891 0x68 6 voltmon2 \
-	mp2891 0x6c 6 voltmon3 \
-	mp2891 0x66 22 voltmon4 \
-	mp2891 0x68 22 voltmon5 \
-	mp2891 0x6c 22 voltmon6)
-	
-so_cartridge_eeprom_connect_table=( 24c02 0x50 47 cable_cartridge1_eeprom \
-	24c02 0x50 48 cable_cartridge2_eeprom \
-	24c02 0x50 49 cable_cartridge3_eeprom \
-	24c02 0x50 50 cable_cartridge4_eeprom)
+nso_cartridge_eeprom_connect_table=( 24c02 0x50 55 cable_cartridge1_eeprom \
+	24c02 0x50 58 cable_cartridge2_eeprom \
+	24c02 0x50 59 cable_cartridge3_eeprom \
+	24c02 0x50 60 cable_cartridge4_eeprom)
 
-nso_cartridge_eeprom_connect_table=( 24c02 0x50 47 cable_cartridge1_eeprom \
-	24c02 0x50 50 cable_cartridge2_eeprom \
-	24c02 0x50 51 cable_cartridge3_eeprom \
-	24c02 0x50 52 cable_cartridge4_eeprom)
-
-ariel_cartridge_eeprom_connect_table=( 24c02 0x50 47 cable_cartridge1_eeprom \
-	24c02 0x50 50 cable_cartridge2_eeprom)
+ariel_cartridge_eeprom_connect_table=( 24c02 0x50 55 cable_cartridge1_eeprom \
+	24c02 0x50 58 cable_cartridge2_eeprom)
 
 n61xxld_cartridge_eeprom_connect_table=( \
 	24c02 0x50 68 cable_cartridge1_eeprom \
@@ -629,7 +609,6 @@ sn62xxld_cartridge_eeprom_connect_table=( \
 	24c02 0x50 37 cable_cartridge3_eeprom \
 	24c02 0x50 38 cable_cartridge4_eeprom)
 
-n5110ld_vpd_connect_table=(24c512 0x51 2 vpd_info)
 n5110ld_virtual_vpd_connect_table=(24c512 0x51 10 vpd_info)
 
 # I2C busses naming.
@@ -646,7 +625,7 @@ q3200_named_busses=( asic1 2 asic2 18 pwr 4 vr1 5 vr2 21 fan-amb 6 port-amb 7 vp
 q3400_named_busses=( asic1 2 asic2 18 asic3 34 asic4 50 pwr1 4 pwr2 3 vr1 5 vr2 21 vr3 37 vr4 53 fan-amb 6 port-amb 7 vpd 8 )
 q3401_named_busses=( asic1 2 asic2 18 asic3 34 asic4 50 pwr1 4 vr1 5 vr2 21 vr3 37 vr4 53 fan-amb 6 port-amb 7 vpd 8 )
 smart_switch_named_busses=( asic1 2 pwr 4 vr1 5 amb1 7 vpd 8 dpu1 17 dpu2 18 dpu3 19 dpu4 20)
-n5110ld_named_busses=( asic1 11 vr 13 pwr1 14 pwr2 30 amb 15 pcb_amb 16 vpd 2 cart1 55 cart2 56 cart3 57 cart4 58)
+n5110ld_named_busses=( asic1 10 asic2 26 pwr 12 vr1 13 vr2 29 amb 14 pcb_amb 15 vpd 1 cart1 55 cart2 56 cart3 57 cart4 58 come-vr 68 come-amb 68 come-fru 69)
 n61xxld_named_busses=( asic1 5 asic2 21 asic3 37 asic4 53 pwr 7 vr1 8 vr2 24 vr3 40 vr4 56 vpd 1 cart1 68 cart2 69 cart3 70 cart4 71 cpu-vr 6)
 sn5640_named_busses=( asic1 2 pwr 4 vr1 5 fan-amb 6 port-amb 7 vpd 8 )
 sn58xxld_named_busses=(asic1 6 asic2 22 asic3 38 asic4 54 pwr1 7 pwr2 23 pwr3 39 pwr4 55 vr1 9 vr2 25 vr3 41 vr4 57 vpd 1 cpu-vr 69 cpu-vpd 70)
@@ -2598,13 +2577,9 @@ n51xxld_specific()
 		log_err "I2C bus ownership: bmc_to_cpu_ctrl file not found"
 	fi
 
-	local cpu_bus_offset=55
-	if [ ! -e "$devtree_file" ]; then
-		connect_table+=(${n5110ld_base_connect_table[@]})
-		add_cpu_board_to_connection_table $cpu_bus_offset
-		add_i2c_dynamic_bus_dev_connection_table "${n5110ld_dynamic_i2c_bus_connect_table[@]}"
-		add_i2c_dynamic_bus_dev_connection_table "${so_cartridge_eeprom_connect_table[@]}"
-	else
+	echo 0 > $config_path/i2c_bus_offset
+	local cpu_bus_offset=$n51xx_cpu_bus_offset
+	if [ -e "$devtree_file" ]; then
 		# Adding Cable Cartridge support which is not included to BOM string.
 		case $sku in
 		HI166)	# N5110_LD (HI166).
@@ -2634,14 +2609,13 @@ n51xxld_specific()
 			echo 4 > $config_path/cartridge_counter
 			;;
 		esac
-		# Add VPD explicitly.
-		echo ${n5110ld_vpd_connect_table[0]} ${n5110ld_vpd_connect_table[1]} > /sys/bus/i2c/devices/i2c-${n5110ld_vpd_connect_table[2]}/new_device
 		if check_simx; then
-			echo ${n5110ld_virtual_vpd_connect_table[0]} ${n5110ld_virtual_vpd_connect_table[1]} > /sys/bus/i2c/devices/i2c-${n5110ld_virtual_vpd_connect_table[2]}/new_device
+			add_i2c_dynamic_bus_dev_connection_table "${n5110ld_virtual_vpd_connect_table[@]}"
+			echo -n " ${n5110ld_virtual_vpd_connect_table[@]}" >> "$devtree_file"
 		fi
 	fi
 	
-	asic_i2c_buses=(11 21)
+	asic_i2c_buses=(10 26)
 	echo 1 > $config_path/global_wp_wait_step
 	echo 20 > $config_path/global_wp_timeout
 	lm_sensors_config="$lm_sensors_configs_path/n51xxld_sensors.conf"
@@ -2695,26 +2669,12 @@ n51xxld_specific()
 	lm_sensors_labels="$lm_sensors_configs_path/n51xxld_sensors_labels.json"
 	echo C2P > $config_path/system_flow_capability
 	named_busses+=(${n5110ld_named_busses[@]})
-	add_come_named_busses $cpu_bus_offset
 	echo -n "${named_busses[@]}" > $config_path/named_busses
 	echo -n "${cpld_power_events[@]}" > "$power_events_file"
 	echo "$n51xx_reset_attr_num" > $config_path/reset_attr_num
 	if [ $max_tachos -ne 0 ]; then
 		echo 33000 > $config_path/fan_max_speed
 		echo 6000 > $config_path/fan_min_speed
-	fi
-	mctp_bus="$n5110_mctp_bus"
-	mctp_addr="$n5110_mctp_addr"
-	ln -sf /dev/i2c-2 /dev/i2c-8
-}
-
-n51xxld_specific_cleanup()
-{
-	unlink /dev/i2c-8
-	# Remove VPD explicitly.
-	echo ${n5110ld_vpd_connect_table[1]} > /sys/bus/i2c/devices/i2c-${n5110ld_vpd_connect_table[2]}/delete_device
-	if check_simx; then
-		echo ${n5110ld_virtual_vpd_connect_table[1]} > /sys/bus/i2c/devices/i2c-${n5110ld_virtual_vpd_connect_table[2]}/delete_device
 	fi
 }
 
@@ -3089,17 +3049,6 @@ sn62xxld_specific()
 	echo 4 > $config_path/cartridge_counter
 }
 
-system_cleanup_specific()
-{
-	case $board_type in
-	VMOD0021)
-		n51xxld_specific_cleanup
-		;;
-	*)
-		;;
-	esac
-}
-
 check_system_reset_attr_num()
 {
 	if [ -f "$config_path/reset_attr_num" ]; then
@@ -3417,15 +3366,6 @@ load_modules()
 			fi
 			;;
 	esac
-
-	case $sku in
-		HI162|HI166|HI167|HI169|HI170|HI176)	# N51XX_LD
-			modprobe i2c_asf
-			modprobe i2c_designware_platform
-		;;
-		*)
-		;;
-	esac
 }
 
 # Run depmod only when modules.dep/modules.alias are missing or older
@@ -3546,11 +3486,6 @@ connect_platform()
 				"ok ${connect_table[i]} ${connect_table[i+1]} bus:${connect_table[i+2]} tries:$((j+1))"
 		fi
 	done
-	if [ ! -z $mctp_addr ]; then
-		echo $mctp_addr > $config_path/mctp_addr
-		echo $mctp_bus > $config_path/mctp_bus
-		echo mctp-i2c-interface "0x${mctp_addr}" > /sys/bus/i2c/devices/i2c-"$mctp_bus"/new_device
-	fi
 }
 
 disconnect_platform()
@@ -3567,18 +3502,6 @@ disconnect_platform()
 	fi
 	for ((i=0; i<${#connect_table[@]}; i+=$dev_step)); do
 		disconnect_device "${connect_table[i+1]}" "${connect_table[i+2]}"
-
-	# Remove  MCTP interface
-	if [ -f $config_path/mctp_addr ]; then
-		mctp_addr=$(<$config_path/mctp_addr)
-		mctp_bus=$(<$config_path/mctp_bus)
-		if [ -f /sys/bus/i2c/devices/i2c-"$mctp_bus"/"$mctp_bus"-"$mctp_addr"/name ]; then
-	 		name=$(</sys/bus/i2c/devices/i2c-"$mctp_bus"/"$mctp_bus"-"$mctp_addr"/name )
-		 	if [ "$name" = "mctp-i2c-interface" ]; then
-				echo  0x"$mctp_addr" > /sys/bus/i2c/devices/i2c-"$mctp_bus"/delete_device
-			fi
-		fi
-	fi
 	done
 }
 
@@ -4070,7 +3993,7 @@ pre_devtr_init()
 	VMOD0021)
 		case $sku in
 		HI162|HI166|HI167|HI169|HI170|HI176)
-			echo 55 > $config_path/cpu_brd_bus_offset
+			echo $n51xx_cpu_bus_offset > $config_path/cpu_brd_bus_offset
 			;;
 		*)
 			;;
@@ -4346,7 +4269,6 @@ do_stop()
 		check_system
 	fi
 	disconnect_platform
-	system_cleanup_specific
 	set_gpios "unexport"
 	rm -fR /var/run/hw-management
 	# Re-try removing after 1 second in case of failure.

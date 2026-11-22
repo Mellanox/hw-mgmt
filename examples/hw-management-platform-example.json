@@ -50,9 +50,7 @@
         "i2c_swb_bus": 18,
         "lm_sensors_config": "/etc/hw-management-sensors/example_sensors.conf",
         "lm_sensors_labels": "/etc/hw-management-sensors/example_sensors_labels.json",
-        "thermal_control_config": "/etc/hw-management-thermal/tc_config_not_supported.json",
-        "mctp_bus": "",
-        "mctp_addr": ""
+        "thermal_control_config": "/etc/hw-management-thermal/tc_config_not_supported.json"
     },
     "pci": {
         "_comment_asic_pci_id": "lspci grep -E pattern: 4-digit hex; use | for multiple IDs",
