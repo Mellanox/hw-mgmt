@@ -53,8 +53,6 @@ PLATFORM_JSON_STRING_VARS=(
 	lm_sensors_config
 	lm_sensors_config_lc
 	lm_sensors_labels
-	mctp_addr
-	mctp_bus
 	thermal_control_config
 )
 

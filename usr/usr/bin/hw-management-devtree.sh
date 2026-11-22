@@ -439,56 +439,55 @@ declare -A sn4280_alternatives=( \
 # V0-K*G0EgEgJa-S*RgRgRgTcTcFcEiRgRgRgSaSaGeGb-L*GbFdEiTcFdSaXbXc-P*OaOaOaOaHaEi-C*GeGdFdRiRaEg
 # for JSO
 declare -A n5110ld_platform_alternatives=( \
-	["adt75_0"]="adt75 0x49 6 mng_amb" \
-	["tmp102_0"]="tmp102 0x49 6 mng_amb" \
-	["stts751_0"]="stts751 0x49 6 mng_amb" \
-	["emc1412_1"]="emc1403 0x4c 6 fpga" \
-	["lm90_1"]="lm90 0x4c 6 fpga" \
-	["24c512_0"]="24c512 0x50 6 mgmt_fruid_info" \
-	["24c512_1"]="24c512 0x51 6 mgmt_fru_info" \
+	["adt75_0"]="adt75 0x49 14 mng_amb" \
+	["tmp102_0"]="tmp102 0x49 14 mng_amb" \
+	["stts751_0"]="stts751 0x49 14 mng_amb" \
+	["emc1412_1"]="emc1403 0x4c 14 fpga" \
+	["lm90_1"]="lm90 0x4c 14 fpga" \
+	["24c512_0"]="24c512 0x51 1 vpd_info" \
 )
 
 declare -A n5110ld_swb_alternatives=( \
-	["mp2891_0"]="mp2891 0x66 5 voltmon1" \
-	["mp2891_1"]="mp2891 0x68 5 voltmon2" \
-	["mp2891_2"]="mp2891 0x6c 5 voltmon3" \
-	["mp2891_3"]="mp2891 0x66 21 voltmon4" \
-	["mp2891_4"]="mp2891 0x68 21 voltmon5" \
-	["mp2891_5"]="mp2891 0x6c 21 voltmon6" \
-	["xdpe1a2g7_0"]="xdpe1a2g7b 0x66 5 voltmon1" \
-	["xdpe1a2g7_1"]="xdpe1a2g7b 0x68 5 voltmon2" \
-	["xdpe1a2g7_2"]="xdpe1a2g7b 0x6c 5 voltmon3" \
-	["xdpe1a2g7_3"]="xdpe1a2g7b 0x66 21 voltmon4" \
-	["xdpe1a2g7_4"]="xdpe1a2g7b 0x68 21 voltmon5" \
-	["xdpe1a2g7_5"]="xdpe1a2g7b 0x6c 21 voltmon6" \
-	["adt75_0"]="adt75 0x4a 7 swb_asic1" \
-	["adt75_1"]="adt75 0x4b 7 swb_asic2" \
-	["tmp102_0"]="tmp102 0x4a 7 swb_asic1" \
-	["tmp102_1"]="tmp102 0x4b 7 swb_asic2" \
-	["stts751_0"]="stts751 0x4a 7 swb_asic1" \
-	["stts751_1"]="stts751 0x4b 7 swb_asic2" \
-	["24c512_0"]="24c512 0x51 11 swb_info" \
+	["mp2891_0"]="mp2891 0x66 13 voltmon1" \
+	["mp2891_1"]="mp2891 0x68 13 voltmon2" \
+	["mp2891_2"]="mp2891 0x6c 13 voltmon3" \
+	["mp2891_3"]="mp2891 0x66 29 voltmon4" \
+	["mp2891_4"]="mp2891 0x68 29 voltmon5" \
+	["mp2891_5"]="mp2891 0x6c 29 voltmon6" \
+	["xdpe1a2g7_0"]="xdpe1a2g7b 0x66 13 voltmon1" \
+	["xdpe1a2g7_1"]="xdpe1a2g7b 0x68 13 voltmon2" \
+	["xdpe1a2g7_2"]="xdpe1a2g7b 0x6c 13 voltmon3" \
+	["xdpe1a2g7_3"]="xdpe1a2g7b 0x66 29 voltmon4" \
+	["xdpe1a2g7_4"]="xdpe1a2g7b 0x68 29 voltmon5" \
+	["xdpe1a2g7_5"]="xdpe1a2g7b 0x6c 29 voltmon6" \
+	["adt75_0"]="adt75 0x4a 15 swb_asic1" \
+	["adt75_1"]="adt75 0x4b 15 swb_asic2" \
+	["tmp102_0"]="tmp102 0x4a 15 swb_asic1" \
+	["tmp102_1"]="tmp102 0x4b 15 swb_asic2" \
+	["stts751_0"]="stts751 0x4a 15 swb_asic1" \
+	["stts751_1"]="stts751 0x4b 15 swb_asic2" \
+	["24c512_0"]="24c512 0x51 19 swb_info" \
 )
 
 declare -A gb300_swb_alternatives=( \
-	["mp29816_0"]="mp29816 0x66 5 voltmon1" \
-	["mp29816_1"]="mp29816 0x68 5 voltmon2" \
-	["mp29816_2"]="mp29816 0x6c 5 voltmon3" \
-	["mp29816_3"]="mp29816 0x66 21 voltmon4" \
-	["mp29816_4"]="mp29816 0x68 21 voltmon5" \
-	["mp29816_5"]="mp29816 0x6c 21 voltmon6" \
-	["xdpe1a2g7_0"]="xdpe1a2g7b 0x66 5 voltmon1" \
-	["xdpe1a2g7_1"]="xdpe1a2g7b 0x68 5 voltmon2" \
-	["xdpe1a2g7_2"]="xdpe1a2g7b 0x6c 5 voltmon3" \
-	["xdpe1a2g7_3"]="xdpe1a2g7b 0x66 21 voltmon4" \
-	["xdpe1a2g7_4"]="xdpe1a2g7b 0x68 21 voltmon5" \
-	["xdpe1a2g7_5"]="xdpe1a2g7b 0x6c 21 voltmon6" \
-	["24c512_0"]="24c512 0x51 11 swb_info" \
-	["lm5066i_0"]="lm5066i 0x12 4 pdb_hotswap1" \
-	["lm5066_0"]="lm5066i 0x12 4 pdb_hotswap1" \
-	["mp5926_0"]="mp5926 0x12 4 pdb_hotswap1" \
-	["raa228004_0"]="raa228004 0x60 4 pwr_conv1" \
-	["mp29502_0"]="mp29502 0x2e 4 pwr_conv1" \
+	["mp29816_0"]="mp29816 0x66 13 voltmon1" \
+	["mp29816_1"]="mp29816 0x68 13 voltmon2" \
+	["mp29816_2"]="mp29816 0x6c 13 voltmon3" \
+	["mp29816_3"]="mp29816 0x66 29 voltmon4" \
+	["mp29816_4"]="mp29816 0x68 29 voltmon5" \
+	["mp29816_5"]="mp29816 0x6c 29 voltmon6" \
+	["xdpe1a2g7_0"]="xdpe1a2g7b 0x66 13 voltmon1" \
+	["xdpe1a2g7_1"]="xdpe1a2g7b 0x68 13 voltmon2" \
+	["xdpe1a2g7_2"]="xdpe1a2g7b 0x6c 13 voltmon3" \
+	["xdpe1a2g7_3"]="xdpe1a2g7b 0x66 29 voltmon4" \
+	["xdpe1a2g7_4"]="xdpe1a2g7b 0x68 29 voltmon5" \
+	["xdpe1a2g7_5"]="xdpe1a2g7b 0x6c 29 voltmon6" \
+	["24c512_0"]="24c512 0x51 19 swb_info" \
+	["lm5066i_0"]="lm5066i 0x12 12 pdb_hotswap1" \
+	["lm5066_0"]="lm5066i 0x12 12 pdb_hotswap1" \
+	["mp5926_0"]="mp5926 0x12 12 pdb_hotswap1" \
+	["raa228004_0"]="raa228004 0x60 12 pwr_conv1" \
+	["mp29502_0"]="mp29502 0x2e 12 pwr_conv1" \
 )
 
 declare -A n61xxld_swb_alternatives=( \
@@ -766,14 +765,14 @@ declare -A pwr_type2_alternatives=( \
 # for JSO
 # P*OaOaOaOaH0Ei
 declare -A pwr_type3_alternatives=( \
-	["pmbus_0"]="pmbus 0x10 4 pwr_conv1" \
-	["raa228000_0"]="raa228000 0x60 4 pwr_conv1" \
-	["pmbus_1"]="pmbus 0x11 4 pwr_conv2" \
-	["raa228000_1"]="raa228000 0x61 4 pwr_conv2" \
-	["pmbus_2"]="pmbus 0x13 4 pwr_conv3" \
-	["pmbus_3"]="pmbus 0x15 4 pwr_conv4" \
-	["lm5066_0"]="lm5066i 0x16 4 pdb_hotswap1" \
-	["24c512_0"]="24c512 0x51 4 pdb_eeprom" \
+	["pmbus_0"]="pmbus 0x10 12 pwr_conv1" \
+	["raa228000_0"]="raa228000 0x60 12 pwr_conv1" \
+	["pmbus_1"]="pmbus 0x11 12 pwr_conv2" \
+	["raa228000_1"]="raa228000 0x61 12 pwr_conv2" \
+	["pmbus_2"]="pmbus 0x13 12 pwr_conv3" \
+	["pmbus_3"]="pmbus 0x15 12 pwr_conv4" \
+	["lm5066_0"]="lm5066i 0x16 12 pdb_hotswap1" \
+	["24c512_0"]="24c512 0x51 12 pdb_eeprom" \
 )
 
 # for DGX platform PDB -1 - pwr_conv, 1- HotPlug, 2 - thermal, 1 - eeprom 24c02 	
@@ -816,15 +815,15 @@ declare -A q3401_pwr_alternatives=( \
 
 # P*HaEaOfTk
 declare -A gb300_pwr_type1_alternatives=( \
-	["raa228004_0"]="raa228004 0x60 4 pwr_conv1" \
-	["mp29502_0"]="mp29502 0x2e 4 pwr_conv1" \
-	["lm5066i_0"]="lm5066i 0x12 4 pdb_hotswap1" \
-	["lm5066_0"]="lm5066i 0x12 4 pdb_hotswap1" \
-	["mp5926_0"]="mp5926 0x12 4 pdb_hotswap1" \
-	["tmp1075_0"]="tmp1075 0x4c 4 pdb_mos_amb" \
-	["tmp411_0"]="tmp411 0x4c 4 pdb_mos_amb" \
-	["tmp451_0"]="tmp451 0x4c 4 pdb_mos_amb" \
-	["24c02_0"]="24c02 0x50 4 pdb_eeprom" \
+	["raa228004_0"]="raa228004 0x60 12 pwr_conv1" \
+	["mp29502_0"]="mp29502 0x2e 12 pwr_conv1" \
+	["lm5066i_0"]="lm5066i 0x12 12 pdb_hotswap1" \
+	["lm5066_0"]="lm5066i 0x12 12 pdb_hotswap1" \
+	["mp5926_0"]="mp5926 0x12 12 pdb_hotswap1" \
+	["tmp1075_0"]="tmp1075 0x4c 12 pdb_mos_amb" \
+	["tmp411_0"]="tmp411 0x4c 12 pdb_mos_amb" \
+	["tmp451_0"]="tmp451 0x4c 12 pdb_mos_amb" \
+	["24c02_0"]="24c02 0x50 12 pdb_eeprom" \
 )
 
 declare -A platform_type0_alternatives=( \

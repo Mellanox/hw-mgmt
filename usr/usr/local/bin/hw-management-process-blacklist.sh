@@ -68,6 +68,7 @@ process_blacklist()
 {
 	# Process system specific records.
 	case $SKU in
+	HI162|HI166|HI167|HI169|HI170|HI176|\
 	HI180|HI181|HI182|HI183|HI186|HI187|HI188|HI193|HI194|HI198|HI202|HI195)
 		# Prevent various i2c bus drivers from loading before Designware driver
 		# to guarantee the correct i2c bus numbering order
@@ -86,16 +87,13 @@ process_blacklist()
 		if [ "$SKU" == "HI198" ]; then
 			ensure_line_exists "blacklist thunderbolt" "$BLACKLIST_FILE"
 		fi
-		;;
-	HI176)
-		# Blacklist Designware, ASF I2C controller drivers and ipmi
-		ensure_line_exists "blacklist i2c_designware_platform" "$BLACKLIST_FILE"
-		ensure_line_exists "blacklist i2c_designware_core" "$BLACKLIST_FILE"
-		ensure_line_exists "blacklist i2c_asf" "$BLACKLIST_FILE"
-		ensure_line_exists "blacklist ipmi_si" "$BLACKLIST_FILE"
-		ensure_line_exists "blacklist ipmi_ssif" "$BLACKLIST_FILE"
-		ensure_line_exists "blacklist ipmi_devintf" "$BLACKLIST_FILE"
-		ensure_line_exists "blacklist ipmi_msghandler" "$BLACKLIST_FILE"
+
+		if [ "$SKU" == "HI176" ]; then
+			ensure_line_exists "blacklist ipmi_si" "$BLACKLIST_FILE"
+			ensure_line_exists "blacklist ipmi_ssif" "$BLACKLIST_FILE"
+			ensure_line_exists "blacklist ipmi_devintf" "$BLACKLIST_FILE"
+			ensure_line_exists "blacklist ipmi_msghandler" "$BLACKLIST_FILE"
+		fi
 		;;
 	*)
 		# Blacklist Designware and ASF I2C controller drivers

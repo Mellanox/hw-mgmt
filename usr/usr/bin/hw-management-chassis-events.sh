@@ -59,7 +59,7 @@ VMOD0013)
 	psu2_i2c_addr=0x5a
 	;;
 VMOD0021)
-	i2c_bus_def_off_eeprom_vpd=2
+	i2c_bus_def_off_eeprom_vpd=1
 	;;
 VMOD0025)
 	i2c_bus_def_off_eeprom_psu=6
