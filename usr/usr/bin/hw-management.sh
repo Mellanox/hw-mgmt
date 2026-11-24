@@ -3238,8 +3238,8 @@ create_event_files()
 	if [ $pwr_events_count -ne 0 ]; then
 		if [ -f "$power_events_file" ]; then
 			declare -a power_events="($(< $power_events_file))"
-			for ((i=0; i<=pwr_events_count; i+=1)); do
-				check_n_init $events_path/${power_events[$i]} 0
+			for power_event in "${power_events[@]}"; do
+				check_n_init $events_path/"$power_event" 0
 			done
 		else
 			check_n_init $events_path/power_button 0
