@@ -1,6 +1,6 @@
 ########################################################################
 # SPDX-FileCopyrightText: NVIDIA CORPORATION & AFFILIATES
-# Copyright (c) 2023-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions are met:
@@ -35,6 +35,7 @@ import os
 import sys
 import logging
 from logging.handlers import RotatingFileHandler
+import subprocess
 import syslog
 from threading import Lock
 import time
@@ -69,6 +70,50 @@ def current_milli_time():
     @return: int value time in milliseconds
     """
     return round(time.clock_gettime(time.CLOCK_MONOTONIC) * 1000)
+
+
+# logger processes that receive fd 1 and fd 2 after redirect_std_to_syslog(). They must stay
+# alive while this process writes to those descriptors.
+_SYSLOG_LOGGERS = []
+
+
+def redirect_std_to_syslog(ident=None):
+    """
+    @summary:
+        Send stdout (INFO) and stderr (ERR) to syslog only, so each line is recorded once.
+        File descriptors 1 and 2 go through logger, so child processes started by this
+        process (i2cset, mlxreg, ...) also reach syslog. Only under systemd (INVOCATION_ID
+        set) and only when the parent launcher has not already redirected
+        (HW_MGMT_STD_REDIRECTED). The variable is exported, so child Python scripts skip it.
+    @param ident: syslog identifier, default is the script name
+    """
+    if not os.environ.get("INVOCATION_ID") or os.environ.get("HW_MGMT_STD_REDIRECTED"):
+        return
+    tag = ident or os.path.basename(sys.argv[0])
+    try:
+        # Start both loggers before fd 1 and 2 change, so each logger keeps the journal as its
+        # own stdout. close_fds (the default) keeps one logger from holding the other's pipe.
+        out_proc = subprocess.Popen(["logger", "-t", tag, "-p", "daemon.info"], stdin=subprocess.PIPE)
+        err_proc = subprocess.Popen(["logger", "-t", tag, "-p", "daemon.err"], stdin=subprocess.PIPE)
+    except OSError:
+        return
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except Exception:
+            pass
+    os.dup2(out_proc.stdin.fileno(), 1)
+    os.dup2(err_proc.stdin.fileno(), 2)
+    out_proc.stdin.close()
+    err_proc.stdin.close()
+    _SYSLOG_LOGGERS.extend([out_proc, err_proc])
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            # Output goes to a pipe, so Python would buffer it. Write each line at once.
+            stream.reconfigure(line_buffering=True)
+        except (AttributeError, ValueError):
+            pass
+    os.environ["HW_MGMT_STD_REDIRECTED"] = "1"
 
 
 class HW_Mgmt_Logger(object):

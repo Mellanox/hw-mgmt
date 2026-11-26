@@ -1,7 +1,7 @@
 #!/bin/bash
 ##################################################################################
 # SPDX-FileCopyrightText: NVIDIA CORPORATION & AFFILIATES
-# Copyright (c) 2020-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# Copyright (c) 2020-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions are met:
@@ -41,11 +41,11 @@
 #              Report start of hw-management service to console and logger.
 
 source hw-management-helpers.sh
+log_redirect_std_to_syslog
 [ -f "$board_type_file" ] && board_type=$(< $board_type_file) || board_type="Unknown"
 [ -f "$sku_file" ] && product_sku=$(< $sku_file) || product_sku="Unknown"
 
 if systemctl is-active --quiet hw-management; then
-        echo "Error: HW management service is already active."
         logger -t hw-management -p daemon.error "HW management service is already active."
         exit 1
 fi
@@ -63,7 +63,6 @@ if check_simx; then
 		    systemctl stop hw-management-tc
 		    systemctl disable hw-management-tc
 	    fi
-	    echo "Start Chassis HW management service."
 	    logger -t hw-management -p daemon.notice "Start Chassis HW management service."
 	    exit 0
     else
@@ -99,5 +98,4 @@ VMOD0014)
 	fi
 	;;
 esac
-echo "Start Chassis HW management service."
 logger -t hw-management -p daemon.notice "Start Chassis HW management service."

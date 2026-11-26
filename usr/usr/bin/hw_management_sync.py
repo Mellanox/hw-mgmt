@@ -45,6 +45,7 @@ try:
     import traceback
     from hw_management_lib import HW_Mgmt_Logger as Logger
     from hw_management_lib import atomic_file_write
+    from hw_management_lib import redirect_std_to_syslog
     from collections import Counter
 
     from hw_management_redfish_client import RedfishClient, BMCAccessor
@@ -929,4 +930,5 @@ def main():
 
 
 if __name__ == '__main__':
+    redirect_std_to_syslog()
     main()
