@@ -709,12 +709,13 @@ class TestHWMgmtLogger(unittest.TestCase):
         self.logger = HW_Mgmt_Logger(log_file=self.test_log_file,
                                      log_level=HW_Mgmt_Logger.INFO)
 
-        long_msg = "A" * 10000
+        # Not a hex char: a long hex run is masked by the log sanitizer as a digest
+        long_msg = "Z" * 10000
         self.logger.info(long_msg)
 
         with open(self.test_log_file, 'r') as f:
             content = f.read()
-            self.assertIn("A" * 100, content)  # Check that at least part is there
+            self.assertIn("Z" * 100, content)  # Check that at least part is there
 
     def test_74_special_characters_in_message(self):
         """Test logging messages with special characters"""
