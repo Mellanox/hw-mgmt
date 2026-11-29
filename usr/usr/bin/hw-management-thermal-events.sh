@@ -1042,7 +1042,7 @@ if [ "$1" == "add" ]; then
 			# Support FW update only for specific Delta PSU capacities
 			fw_ver="N/A"
 			fw_primary_ver="N/A"
-			if [ "$cap" == "550" -o "$cap" == "2000" -o "$cap" == "3000" ]; then
+			if [ "$cap" == "550" -o "$cap" == "2000" -o "$cap" == "2700" -o "$cap" == "3000" ]; then
 				fw_ver_all=$(hw_management_psu_fw_update_delta.py -v -b $bus -a $psu_addr | tr -dc '[[:print:]]')
 				if [ "$cap" == "550" ]; then
 					fw_primary_ver=$(echo $fw_ver_all | cut -d. -f2)
