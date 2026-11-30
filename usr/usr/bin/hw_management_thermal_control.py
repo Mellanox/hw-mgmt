@@ -60,6 +60,7 @@ import json
 import re
 from threading import Timer, Event
 import pdb
+from hw_management_lib import redirect_std_to_syslog
 
 #############################
 # Global const
@@ -3811,6 +3812,7 @@ class RawTextArgumentDefaultsHelpFormatter(
 
 
 if __name__ == '__main__':
+    redirect_std_to_syslog()
     CMD_PARSER = argparse.ArgumentParser(formatter_class=RawTextArgumentDefaultsHelpFormatter, description="hw-management thermal control")
     CMD_PARSER.add_argument("--version", action="version", version="%(prog)s ver:{}".format(VERSION))
     CMD_PARSER.add_argument("--system_config",
