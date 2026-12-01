@@ -2055,6 +2055,7 @@ write_pwm_mlxreg()
 
 	# mlxreg prompts for confirmation. Do not use unbounded "yes":
 	# mlxreg closes stdin after the first answer and "yes" logs Broken pipe.
+	print_function_call "$0" "${FUNCNAME[0]}" "Setting PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex)."
 	if command -v timeout >/dev/null 2>&1; then
 		printf 'y\ny\ny\n' | timeout 5 mlxreg -d "$mt_dev" --reg_name MFSC \
 			--indexes pwm=0x0 --set pwm_duty_cycle="$pwm_hex" >/dev/null 2>&1
@@ -2064,25 +2065,14 @@ write_pwm_mlxreg()
 			--indexes pwm=0x0 --set pwm_duty_cycle="$pwm_hex" >/dev/null 2>&1
 		mlxreg_rc=$?
 	fi
-
 	if [ "$mlxreg_rc" -ne 0 ]; then
-		# Removal mid-transaction applies only to an mst device node.
-		# A PCI BDF is not a file, so -e on it is always false.
-		case "$mt_dev" in
-		/*)
-			# mlxreg can fail if the mst device is removed during the transaction.
-			# That case is expected: log info instead of an error.
-			if [ ! -e "$mt_dev" ]; then
-				log_info "Can't set PWM via mlxreg; mst device removed (asic=$asic_index dev=$mt_dev pwm=$pwm_hex rc=$mlxreg_rc)."
-				return 1
-			fi
-			;;
-		esac
-		log_err "Failed to set PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex rc=$mlxreg_rc)."
+		log_info "Can't set PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex rc=$mlxreg_rc)."
+		print_function_call "$0" "${FUNCNAME[0]}" "Can't set PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex rc=$mlxreg_rc)."
 		return 1
 	fi
 
-	log_info "Set PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex)."
+	log_info "Set PWM via mlxreg successfully (asic=$asic_index dev=$mt_dev pwm=$pwm_hex)."
+	print_function_call "$0" "${FUNCNAME[0]}" "Set PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex)."
 	return 0
 }
 
@@ -2107,13 +2097,9 @@ set_asic_pwm_speed_safe()
 		write_pwm_mlxreg "$asic_index" "$pwm_speed"
 		return_code=$?
 		if [ $return_code -ne 0 ]; then
-			print_function_call "$0" "${FUNCNAME[0]}" "Failed to set PWM via mlxreg (asic=$asic_index pwm=$pwm_speed). Trying to set via sysfs as last chance"
-			if [ -e "$thermal_path/pwm1" ]; then
-				echo "$pwm_speed" > "$thermal_path/pwm1"
-			else
-				print_function_call "$0" "${FUNCNAME[0]}" "PWM sysfs is missing; ASIC PWM control is not configured."
-				return 1
-			fi
+			print_function_call "$0" "${FUNCNAME[0]}" "Can't set PWM via mlxreg (asic=$asic_index pwm=$pwm_speed)."
+			log_info "Can't set PWM via mlxreg (asic=$asic_index pwm=$pwm_speed)."
+			return 1
 		fi
 	fi
 	return 0
