@@ -112,7 +112,7 @@ build_image() {
     echo "[INFO] Building image ${IMAGE}"
     # shellcheck disable=SC2086
     "${DOCKER}" build \
-        "${build_args[@]}" \
+        ${build_args[@]+"${build_args[@]}"} \
         ${DOCKER_BUILD_ARGS:-} \
         -t "${IMAGE}" \
         -t "${IMAGE_NAME}:latest" \
