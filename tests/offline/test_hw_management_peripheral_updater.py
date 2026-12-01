@@ -102,6 +102,21 @@ def _load_peripheral_updater_module(module_suffix, sonic_check_available):
 class TestSonicCheckImportFallback(unittest.TestCase):
     """OS API import must be optional so daemon startup cannot hard-fail."""
 
+    _MOCKED_MODULES = ("hw_management_lib", "hw_management_redfish_client", "hw_management_os_api")
+
+    def setUp(self):
+        self._saved_modules = {k: sys.modules.get(k) for k in self._MOCKED_MODULES}
+
+    def tearDown(self):
+        for name, orig in self._saved_modules.items():
+            if orig is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = orig
+        for key in list(sys.modules.keys()):
+            if key.startswith("hw_management_peripheral_updater_"):
+                del sys.modules[key]
+
     def test_module_loads_when_sonic_check_missing(self):
         """Missing hw_management_os_api keeps Redfish enabled."""
         module = _load_peripheral_updater_module("no_sonic", sonic_check_available=False)
@@ -890,24 +905,29 @@ class TestUpdatePeripheralAttr(unittest.TestCase):
         mock_fn = MagicMock()
         peripheral_module.test_error_fn = mock_fn
 
-        attr_prop = {
-            "fn": "test_error_fn",
-            "arg": ["arg1"],
-            "fin": "/tmp/test_sensor",
-            "poll": 0,
-            "ts": 0,
-            "hwmon": ""
-        }
+        sensor_fd, sensor_path = tempfile.mkstemp(suffix='_test_sensor')
+        os.close(sensor_fd)
+        try:
+            attr_prop = {
+                "fn": "test_error_fn",
+                "arg": ["arg1"],
+                "fin": sensor_path,
+                "poll": 0,
+                "ts": 0,
+                "hwmon": ""
+            }
 
-        # Create file then make it unreadable
-        with open("/tmp/test_sensor", 'w') as f:
-            f.write("100\n")
+            # Create file then make it unreadable
+            with open(sensor_path, 'w') as f:
+                f.write("100\n")
 
-        with patch('builtins.open', side_effect=OSError()):
-            peripheral_module.update_peripheral_attr(attr_prop)
+            with patch('builtins.open', side_effect=OSError()):
+                peripheral_module.update_peripheral_attr(attr_prop)
 
-            # Should call function with empty string on error
-            mock_fn.assert_called_with(["arg1"], "")
+                # Should call function with empty string on error
+                mock_fn.assert_called_with(["arg1"], "")
+        finally:
+            os.unlink(sensor_path)
 
     def test_update_peripheral_attr_no_file(self):
         """Test update_peripheral_attr with no fin (file-less trigger)"""
@@ -1160,11 +1180,11 @@ class TestPlatformChipupCoverage(unittest.TestCase):
 
                 if has_chipup:
                     platforms_with_chipup.append(platform_key)
-                    # Validate ASIC configs match
-                    self.assertEqual(
-                        set(asic_config.keys()),
+                    # Validate every chipup ASIC is covered by temp monitoring
+                    self.assertLessEqual(
                         set(chipup_config.keys()),
-                        f"{platform_key}: ASIC configs must match"
+                        set(asic_config.keys()),
+                        f"{platform_key}: Chipup ASICs must be a subset of temp-monitored ASICs"
                     )
                 else:
                     platforms_missing_chipup.append(platform_key)

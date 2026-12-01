@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 ########################################################################
 # SPDX-FileCopyrightText: NVIDIA CORPORATION & AFFILIATES
-# Copyright (c) 2023-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions are met:
@@ -826,6 +826,7 @@ class AsicTempPopulateTestSuite:
                 with patch('os.path.islink', return_value=False), \
                         patch('os.path.exists', return_value=True), \
                         patch('os.makedirs'), \
+                        patch('hw_management_thermal_updater.atomic_file_write'), \
                         patch('hw_management_thermal_updater.LOGGER', MagicMock()):
 
                     def mock_open_func(filename, *args, **kwargs):
