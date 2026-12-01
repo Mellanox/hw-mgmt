@@ -284,8 +284,13 @@ def test_consume_tc_state_handles_missing_broken_and_symlink(tmp_path):
     root = Path(__file__).resolve().parents[2]
     helpers = root / "usr" / "usr" / "bin" / "hw-management-helpers.sh"
     state = tmp_path / ".hw-management-tc-state"
+    # The helpers read the DMI product_sku while being sourced; on a host
+    # without it (container, CI) that cat fails and would kill the shell under
+    # -e before the function under test runs. Source with -e off, then enable.
     script = f"""
-source {helpers}
+set +e
+source {helpers} 2>/dev/null
+set -e
 tc_state_file="{state}"
 printf '%s\\n' "$(consume_tc_saved_state)"
 """
