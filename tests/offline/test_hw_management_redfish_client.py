@@ -716,7 +716,10 @@ class TestBMCAccessorPasswordGeneration:
             stderr=''
         )
 
-        with patch('builtins.open', mock_open(read_data=mock_file_data)):
+        with patch.object(BMCAccessor, 'get_ip_addr', return_value='10.0.1.1'), \
+                patch.object(BMCAccessor, '_acquire_lock', return_value=3), \
+                patch.object(BMCAccessor, '_release_lock'), \
+                patch('builtins.open', mock_open(read_data=mock_file_data)):
             accessor = BMCAccessor()
             password = accessor.get_login_password()
 
