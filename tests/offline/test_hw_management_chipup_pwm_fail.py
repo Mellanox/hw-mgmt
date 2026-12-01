@@ -227,7 +227,9 @@ def test_chipup_fail_path_passes_failed_asic_index():
     speed_safe = speed_safe[: speed_safe.index("set_asic_pwm_full_speed_on_chipup_fail()")]
     assert '[ "$cooling_name" == "mlxsw" ]' in speed_safe
     assert "is_spc1_system" not in speed_safe
-    assert "PWM sysfs is missing; ASIC PWM control is not configured." in speed_safe
+    # No pwm1 sysfs retry after a failed mlxreg write.
+    assert '"$thermal_path/pwm1"' not in speed_safe
+    assert "Trying to set via sysfs" not in speed_safe
     assert 'write_pwm_mlxreg "$1" 0xff "$explicit_dev"' in helpers
     assert "if is_spc1_warm_reboot; then" in chipup_case[fail_idx:]
     warm_fn = helpers[helpers.index("is_spc1_warm_reboot()"):]
@@ -607,7 +609,7 @@ def test_set_asic_pwm_speed_safe_skips_missing_cooling_name(tmp_path):
     assert not mlxreg_log.exists()
 
 
-def test_set_asic_pwm_speed_safe_sysfs_fallback_when_mlxreg_fails(tmp_path):
+def test_set_asic_pwm_speed_safe_no_sysfs_fallback_when_mlxreg_fails(tmp_path):
     result, mlxreg_log, pwm1 = _run_pwm_fail_helper(
         tmp_path,
         pwm="255",
@@ -616,9 +618,9 @@ def test_set_asic_pwm_speed_safe_sysfs_fallback_when_mlxreg_fails(tmp_path):
         **_asic_pwm_env()
     )
     assert result.returncode == 0, result.stderr
-    assert "RC:0" in result.stdout
+    assert "RC:1" in result.stdout
     assert mlxreg_log.exists()
-    assert pwm1.read_text().strip() == "255"
+    assert pwm1.read_text().strip() == "128"
 
 
 def test_set_asic_pwm_speed_safe_mlxreg_fail_without_pwm1(tmp_path):
@@ -659,13 +661,13 @@ def test_write_pwm_mlxreg_logs_info_when_mst_node_removed(tmp_path):
     assert not (tmp_path / "dev_mst" / dev_name).exists()
     log = _pwm_call_log(tmp_path)
     assert "INFO " in log
-    assert "mst device removed" in log
+    assert "Can't set PWM via mlxreg" in log
     assert "dev={}".format(tmp_path / "dev_mst" / dev_name) in log
     assert "ERR " not in log
 
 
-def test_write_pwm_mlxreg_logs_error_when_mst_node_remains(tmp_path):
-    """mlxreg failure with the node still present is a real error."""
+def test_write_pwm_mlxreg_logs_info_when_mst_node_remains(tmp_path):
+    """A failed write is logged at info even if the node is still present."""
     dev_name = "mt52100_pciconf0"
     result, mlxreg_log, _pwm1 = _run_pwm_fail_helper(
         tmp_path,
@@ -683,14 +685,14 @@ def test_write_pwm_mlxreg_logs_error_when_mst_node_remains(tmp_path):
     assert mlxreg_log.exists()
     assert (tmp_path / "dev_mst" / dev_name).exists()
     log = _pwm_call_log(tmp_path)
-    assert "ERR " in log
-    assert "Failed to set PWM via mlxreg" in log
+    assert "INFO " in log
+    assert "Can't set PWM via mlxreg" in log
     assert "rc=1" in log
-    assert "mst device removed" not in log
+    assert "ERR " not in log
 
 
-def test_write_pwm_mlxreg_logs_error_for_pci_bdf_target(tmp_path):
-    """A PCI BDF is not a file, so a failed write stays an error."""
+def test_write_pwm_mlxreg_logs_info_for_pci_bdf_target(tmp_path):
+    """A failed write to a PCI BDF target is logged at info too."""
     result, mlxreg_log, _pwm1 = _run_pwm_fail_helper(
         tmp_path,
         pwm="255",
@@ -706,6 +708,7 @@ def test_write_pwm_mlxreg_logs_error_for_pci_bdf_target(tmp_path):
     args = mlxreg_log.read_text()
     assert "-d 03:00.0" in args
     log = _pwm_call_log(tmp_path)
-    assert "ERR " in log
+    assert "INFO " in log
+    assert "Can't set PWM via mlxreg" in log
     assert "dev=03:00.0" in log
-    assert "mst device removed" not in log
+    assert "ERR " not in log
