@@ -622,6 +622,7 @@ process_simx_links()
 	# Create the attributes in thermal and environment directories of hw-management.
         dir_list="thermal environment alarm"
         for i in $dir_list; do
+                [ -f "$vm_vpd_path"/"$i" ] || continue
                 while IFS=' ' read -r filename value; do
                         [ -z "$filename" ] && continue
                         [ -L "$hw_management_path"/"$i"/"$filename" ] && check_n_unlink "$hw_management_path"/"$i"/"$filename"
