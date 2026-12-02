@@ -282,7 +282,7 @@ class RedfishConnection:
         @return: BMCAccessor object or None if connection failed
         """
         if cls._instance is None:
-            bmc_accessor = BMCAccessor()
+            bmc_accessor = BMCAccessor(logger=LOGGER)
             ret = bmc_accessor.login()
             if ret == RedfishClient.ERR_CODE_OK:
                 cls._instance = bmc_accessor
