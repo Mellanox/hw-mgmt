@@ -809,6 +809,22 @@ class TestRedfishConnectionSingleton(unittest.TestCase):
             self.assertIsNotNone(instance)
             mock_accessor.login.assert_called_once()
 
+    def test_get_instance_passes_logger_to_bmc_accessor(self):
+        """RedfishConnection.get_instance hands the module LOGGER to BMCAccessor"""
+        import hw_management_peripheral_updater as peripheral_module
+
+        peripheral_module.RedfishConnection.reset_instance()
+
+        mock_accessor = MagicMock()
+        mock_accessor.login.return_value = -1
+        mock_logger = MagicMock()
+
+        with patch('hw_management_peripheral_updater.BMCAccessor', return_value=mock_accessor) as accessor_cls, \
+                patch.object(peripheral_module, 'LOGGER', mock_logger):
+            peripheral_module.RedfishConnection.get_instance()
+
+        accessor_cls.assert_called_once_with(logger=mock_logger)
+
     def test_get_instance_returns_none_on_login_failure(self):
         """Test RedfishConnection.get_instance returns None when login fails"""
         import hw_management_peripheral_updater as peripheral_module
