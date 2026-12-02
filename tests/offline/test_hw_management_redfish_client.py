@@ -9,6 +9,7 @@
 
 import sys
 import os
+import subprocess
 import pytest
 import tempfile
 import shutil
@@ -195,41 +196,6 @@ class TestRedfishClientCommandBuilders:
         assert 'HttpPushUriOptions' in cmd
         assert 'ForceUpdate' in cmd
         assert 'false' in cmd
-
-
-class TestRedfishClientObfuscation:
-    """Tests for credential/token obfuscation"""
-
-    def test_simple_obfuscate_user_password(self, basic_redfish_client):
-        """Simple: Obfuscate username and password"""
-        cmd = 'data-raw = "{\"username\": \"admin\", \"password\": \"secret123\"}"'
-        obfuscated = basic_redfish_client._RedfishClient__obfuscate_user_password(cmd)
-        assert '"username": "******"' in obfuscated
-        assert '"password": "******"' in obfuscated
-        assert 'admin' not in obfuscated
-        assert 'secret123' not in obfuscated
-
-    def test_simple_obfuscate_token_response(self, basic_redfish_client):
-        """Simple: Obfuscate token in response"""
-        response = '{"token": "abc123def456", "status": "ok"}'
-        obfuscated = basic_redfish_client._RedfishClient__obfuscate_token_response(response)
-        assert '"token": "******"' in obfuscated
-        assert 'abc123def456' not in obfuscated
-        assert '"status": "ok"' in obfuscated
-
-    def test_medium_obfuscate_auth_token(self, basic_redfish_client):
-        """Medium: Obfuscate auth token in command"""
-        cmd = 'curl -H "X-Auth-Token: mytoken123" https://test.com'
-        obfuscated = basic_redfish_client._RedfishClient__obfuscate_auth_token(cmd)
-        assert 'X-Auth-Token: ******' in obfuscated
-        assert 'mytoken123' not in obfuscated
-
-    def test_medium_obfuscate_password(self, basic_redfish_client):
-        """Medium: Obfuscate password in command"""
-        cmd = '{"Password": "********"}'
-        obfuscated = basic_redfish_client._RedfishClient__obfuscate_password(cmd)
-        assert '"Password": "******"' in obfuscated
-        assert '********' not in obfuscated
 
 
 class TestRedfishClientHttpRequestType:
@@ -473,25 +439,8 @@ class TestRedfishClientExecCurl:
         assert ret == 0
         assert basic_redfish_client.get_token() == 'new_token'
 
-    def test_task_monitor_skips_stderr_logging(
-            self, basic_redfish_client, mock_subprocess, capsys):
-        """Task status polling must not flood stderr with curl debug lines."""
-        mock_process = MagicMock()
-        mock_process.communicate.return_value = (mock_curl_stdout('{}'), b'')
-        mock_process.returncode = 0
-        mock_subprocess.Popen.return_value = mock_process
-
-        basic_redfish_client._RedfishClient__token = 'test_token'
-        task_uri = f'{RedfishClient.REDFISH_URI_TASKS}/task-1'
-        cfg = basic_redfish_client._RedfishClient__build_get_cmd(task_uri)
-        basic_redfish_client.exec_curl_cmd(cfg)
-
-        captured = capsys.readouterr()
-        assert 'Execute cURL command:' not in captured.err
-
-    def test_non_task_request_logs_to_stderr(
-            self, basic_redfish_client, mock_subprocess, capsys):
-        """Non-task Redfish calls still log redacted curl config to stderr."""
+    def test_no_logger_logs_nothing(self, basic_redfish_client, mock_subprocess, capsys):
+        """Without a logger nothing is printed."""
         mock_process = MagicMock()
         mock_process.communicate.return_value = (mock_curl_stdout('{}'), b'')
         mock_process.returncode = 0
@@ -499,11 +448,15 @@ class TestRedfishClientExecCurl:
 
         basic_redfish_client._RedfishClient__token = 'test_token'
         cfg = basic_redfish_client._RedfishClient__build_get_cmd('/redfish/v1/test')
-        basic_redfish_client.exec_curl_cmd(cfg)
+        ret, _, _ = basic_redfish_client.exec_curl_cmd(cfg)
+
+        # The request must really go out, otherwise the output check proves nothing.
+        assert ret == RedfishClient.ERR_CODE_OK
+        mock_subprocess.Popen.assert_called_once()
 
         captured = capsys.readouterr()
-        assert 'Execute cURL command:' in captured.err
-        assert 'test_token' not in captured.err
+        assert captured.out == ''
+        assert captured.err == ''
 
 
 class TestRedfishClientHttpScheme:
@@ -824,6 +777,99 @@ class TestBMCAccessorLogin:
                     pass
 
 
+def _make_accessor(logger=None):
+    """BMCAccessor with IP/password lookups mocked out."""
+    with patch.object(BMCAccessor, 'get_login_password', return_value='********'), \
+            patch.object(BMCAccessor, 'get_ip_addr', return_value='10.0.1.1'):
+        return BMCAccessor(logger=logger)
+
+
+class TestBMCAccessorLogger:
+    """Logger passed to BMCAccessor: messages go to it, no logger falls back to print"""
+
+    def test_logger_stored_on_accessor(self):
+        logger = MagicMock()
+        accessor = _make_accessor(logger)
+        assert accessor.logger is logger
+
+    def test_no_logger_by_default(self):
+        accessor = _make_accessor()
+        assert accessor.logger is None
+
+    def test_login_pass_logged(self):
+        logger = MagicMock()
+        accessor = _make_accessor(logger)
+        with patch.object(BMCAccessor, 'get_login_password', return_value='********'), \
+                patch.object(BMCAccessor, 'try_rf_login', return_value=RedfishClient.ERR_CODE_OK):
+            ret = accessor.login()
+
+        assert ret == RedfishClient.ERR_CODE_OK
+        logged = [c.args[0] for c in logger.info.call_args_list]
+        assert 'Login to BMC' in logged
+        assert any('BMC Login Pass' in m for m in logged)
+        logger.error.assert_not_called()
+
+    def test_login_fail_logged_as_error(self):
+        logger = MagicMock()
+        accessor = _make_accessor(logger)
+        with patch.object(BMCAccessor, 'get_login_password', return_value='********'), \
+                patch.object(BMCAccessor, 'try_rf_login', return_value=RedfishClient.ERR_CODE_BAD_CREDENTIAL):
+            ret = accessor.login()
+
+        assert ret != RedfishClient.ERR_CODE_OK
+        assert any('BMC Login Fail' in c.args[0] for c in logger.error.call_args_list)
+        assert not any('BMC Login Pass' in c.args[0] for c in logger.info.call_args_list)
+
+    def test_login_pass_without_logger_prints_to_stdout(self, capsys):
+        accessor = _make_accessor()
+        with patch.object(BMCAccessor, 'get_login_password', return_value='********'), \
+                patch.object(BMCAccessor, 'try_rf_login', return_value=RedfishClient.ERR_CODE_OK):
+            accessor.login()
+
+        captured = capsys.readouterr()
+        assert 'Login to BMC' in captured.out
+        assert 'BMC Login Pass' in captured.out
+        assert captured.err == ''
+
+    def test_login_fail_without_logger_prints_to_stderr(self, capsys):
+        accessor = _make_accessor()
+        with patch.object(BMCAccessor, 'get_login_password', return_value='********'), \
+                patch.object(BMCAccessor, 'try_rf_login', return_value=RedfishClient.ERR_CODE_BAD_CREDENTIAL):
+            accessor.login()
+
+        captured = capsys.readouterr()
+        assert 'Login to BMC' in captured.out
+        assert 'BMC Login Fail' in captured.err
+        assert 'BMC Login Fail' not in captured.out
+
+    def _run_legacy_tpm_failure(self, mock_subprocess, accessor):
+        mock_subprocess.CalledProcessError = subprocess.CalledProcessError
+        err = subprocess.CalledProcessError(1, 'tpm2_createprimary', stderr='tpm boom\n')
+        # hex file write, createprimary with hex file, then retry (attempt 2) fails
+        mock_subprocess.run.side_effect = [MagicMock(), MagicMock(stdout=''), err]
+        with patch('hw_management_redfish_client.os.makedirs'):
+            with pytest.raises(Exception, match='Failed to create primary with stdin'):
+                accessor._handle_legacy_password_impl(13, 2, 100, 4, 'hex')
+
+    def test_legacy_tpm_failure_logged(self, mock_subprocess):
+        logger = MagicMock()
+        accessor = _make_accessor(logger)
+        self._run_legacy_tpm_failure(mock_subprocess, accessor)
+
+        logged = [c.args[0] for c in logger.error.call_args_list]
+        assert any('attempt=2' in m and 'returncode=1' in m for m in logged)
+        assert any('tpm boom' in m for m in logged)
+
+    def test_legacy_tpm_failure_without_logger_prints_to_stderr(self, mock_subprocess, capsys):
+        accessor = _make_accessor()
+        self._run_legacy_tpm_failure(mock_subprocess, accessor)
+
+        captured = capsys.readouterr()
+        assert captured.out == ''
+        assert 'attempt=2' in captured.err
+        assert 'tpm boom' in captured.err
+
+
 class TestBMCAccessorGetAttr:
     """Tests for __getattr__ dynamic method wrapper"""
 
@@ -1107,63 +1153,6 @@ class TestMissingCoverageLines:
         url_line = next(line for line in cmd.splitlines() if line.startswith('url = '))
         assert 'data-raw' not in cmd
         assert ' -d ' not in url_line
-
-    def test_format_curl_command_for_logging(self, basic_redfish_client):
-        """Debug log includes argv and redacted stdin config."""
-        basic_redfish_client._RedfishClient__token = 'secret-token'
-        cfg = basic_redfish_client._RedfishClient__build_login_cmd('my-pass')
-        log_line = basic_redfish_client._RedfishClient__format_curl_command_for_logging(cfg)
-        assert '/usr/bin/curl' in log_line
-        assert '-K -' in log_line
-        assert 'HW_MGMT_CURL_CFG' in log_line
-        assert 'secret-token' not in log_line
-        assert 'my-pass' not in log_line
-
-    def test_redact_json_field_plain_value(self):
-        cfg = '{"username": "admin", "password": "secret"}'
-        redacted = RedfishClient._RedfishClient__redact_json_field_in_curl_config(
-            cfg, 'password')
-        assert '"password": "******"' in redacted
-        assert 'secret' not in redacted
-
-    def test_redact_json_field_escaped_curl_config_value(self):
-        cfg = (
-            'data-raw = "{\\"username\\": \\"admin\\", '
-            '\\"password\\": \\"secret\\"}"'
-        )
-        redacted = RedfishClient._RedfishClient__redact_json_field_in_curl_config(
-            cfg, 'password')
-        assert 'secret' not in redacted
-        assert '******' in redacted
-
-    def test_redact_json_field_value_with_embedded_quotes(self):
-        cfg = r'"password": "ab\"cd"'
-        redacted = RedfishClient._RedfishClient__redact_json_field_in_curl_config(
-            cfg, 'password')
-        assert redacted == r'"password": "******"'
-        assert 'ab' not in redacted
-
-    def test_redact_json_field_value_with_backslashes(self):
-        cfg = r'"password": "ab\\cd"'
-        redacted = RedfishClient._RedfishClient__redact_json_field_in_curl_config(
-            cfg, 'password')
-        assert redacted == r'"password": "******"'
-        assert 'ab' not in redacted
-
-    def test_curl_config_for_logging_redacts_escaped_login(self, basic_redfish_client):
-        login_cfg = basic_redfish_client._RedfishClient__build_login_cmd('secret')
-        redacted = basic_redfish_client._RedfishClient__curl_config_for_logging(login_cfg)
-        assert 'secret' not in redacted
-        assert 'admin' not in redacted
-        assert '******' in redacted
-        assert '\\"password\\"' in redacted
-        assert redacted.count('******') >= 2
-
-    def test_curl_config_for_logging_keeps_json_structure(self, basic_redfish_client):
-        login_cfg = basic_redfish_client._RedfishClient__build_login_cmd('secret')
-        redacted = basic_redfish_client._RedfishClient__curl_config_for_logging(login_cfg)
-        assert '\\"password\\":' in redacted
-        assert redacted.rstrip().endswith('}"')
 
     def test_has_login_false(self, basic_redfish_client):
         """Test has_login when not logged in"""

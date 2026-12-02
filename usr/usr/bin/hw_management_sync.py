@@ -419,7 +419,7 @@ redfish_attr = {"Temperature": {"folder": "/var/run/hw-management/thermal",
 
 
 def redfish_init():
-    bmc_accessor = BMCAccessor()
+    bmc_accessor = BMCAccessor(logger=LOGGER)
     ret = bmc_accessor.login()
     if ret != RedfishClient.ERR_CODE_OK:
         return None

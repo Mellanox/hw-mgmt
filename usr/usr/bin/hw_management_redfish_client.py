@@ -304,101 +304,6 @@ class RedfishClient:
             lines.append(f'data-raw = "{data_esc}"')
         return '\n'.join(lines)
 
-    @staticmethod
-    def __redact_json_field_in_curl_config(cfg, field_name):
-        '''
-        Redact JSON field values in curl -K config (plain or backslash-escaped).
-        '''
-        key = re.escape(field_name)
-        escaped_comma = (
-            rf'(\\"{key}\\"\s*:\s*\\")((?:\\.[^"\\]|[^"\\])*)(\\")(?=,)'
-        )
-        escaped_end = (
-            rf'(\\"{key}\\"\s*:\s*\\")((?:\\.[^"\\]|[^"\\])*)(\\")(?=}})'
-        )
-        plain = rf'("{key}"\s*:\s*")((?:\\.[^"\\]|[^"\\])*)(")'
-        redacted, count = re.subn(
-            escaped_comma, r'\1******\3', cfg, count=1, flags=re.IGNORECASE)
-        if count:
-            return redacted
-        redacted, count = re.subn(
-            escaped_end, r'\1******\3', cfg, count=1, flags=re.IGNORECASE)
-        if count:
-            return redacted
-        return re.sub(plain, r'\1******\3', cfg, count=1, flags=re.IGNORECASE)
-
-    '''
-    Redact secrets from curl --config stdin for syslog / debug logs.
-    '''
-
-    def __curl_config_for_logging(self, curl_config):
-
-        cfg = curl_config
-
-        for field in ('username', 'password', 'Password'):
-            cfg = self.__redact_json_field_in_curl_config(cfg, field)
-
-        cfg = re.sub(
-            r'header = "X-Auth-Token:[^"]*"',
-            'header = "X-Auth-Token: ******"',
-            cfg)
-
-        cfg = re.sub(
-            r'user = "[^"]*"',
-            'user = "******:******"',
-            cfg)
-
-        cfg = re.sub(
-            r'/AccountService/Accounts/[^"/\s]+',
-            '/AccountService/Accounts/******',
-            cfg)
-
-        return cfg
-
-    def __format_curl_command_for_logging(self, curl_config):
-        '''
-        Log argv plus redacted -K stdin config for copy-paste debugging.
-        '''
-        redacted_cfg = self.__curl_config_for_logging(curl_config)
-        return (
-            f'{self.__curl_path} -w "\\nHTTP Status Code: %{{http_code}}" -K - '
-            f'<<\'HW_MGMT_CURL_CFG\'\n{redacted_cfg}\nHW_MGMT_CURL_CFG'
-        )
-
-    '''
-    Obfuscate username and password in curl config (delegates to __curl_config_for_logging).
-    '''
-
-    def __obfuscate_user_password(self, curl_config):
-        return self.__curl_config_for_logging(curl_config)
-
-    '''
-    Obfuscate bearer token in a Redfish login response string (logging helpers/tests).
-    '''
-
-    def __obfuscate_token_response(self, response):
-        pattern = r'"token": "[^"]*"'
-        replacement = '"token": "******"'
-        return re.sub(pattern, replacement, response)
-
-    '''
-    Obfuscate bearer token passed to cURL (stdin config or legacy argv string).
-    '''
-
-    def __obfuscate_auth_token(self, cmd):
-        obfuscated = self.__curl_config_for_logging(cmd)
-        return re.sub(
-            r'X-Auth-Token:\s*[^\s"]+',
-            'X-Auth-Token: ******',
-            obfuscated)
-
-    '''
-    Obfuscate password in curl config (delegates to __curl_config_for_logging).
-    '''
-
-    def __obfuscate_password(self, cmd):
-        return self.__curl_config_for_logging(cmd)
-
     def __parse_curl_output(self, curl_output):
         '''
         Split curl -w trailer from body. Trailer must be at end of stdout only.
@@ -415,11 +320,6 @@ class RedfishClient:
 
     def __exec_curl_cmd_internal(self, curl_config):
         curl_config = self.__apply_scheme_to_curl_config(curl_config)
-
-        task_mon = RedfishClient.REDFISH_URI_TASKS in curl_config
-        if not task_mon:
-            cmd_str = self.__format_curl_command_for_logging(curl_config)
-            print(f'Execute cURL command: {cmd_str}', file=sys.stderr)
 
         curl_argv = [
             self.__curl_path,
@@ -598,13 +498,25 @@ class BMCAccessor(object):
     FLOCK_TIMEOUT_SEC = 10
     LEGACY_PLATFORM_PATTERN = r'N5\d{3}_LD'
 
-    def __init__(self):
+    def __init__(self, logger=None):
         # TBD: Token persistency.
+        self.logger = logger
 
         self.rf_client = RedfishClient(BMCAccessor.CURL_PATH,
                                        self.get_ip_addr(),
                                        BMCAccessor.BMC_NOS_ACCOUNT,
                                        self.get_login_password())
+
+    def _log(self, level, message):
+        # Send the message to the logger given by the caller. Without a logger
+        # (e.g. a standalone script) fall back to print: errors go to stderr,
+        # everything else to stdout.
+        if self.logger:
+            getattr(self.logger, level)(message)
+        elif level == "error":
+            print(message, file=sys.stderr)
+        else:
+            print(message)
 
     def get_ip_addr(self):
         # Return BMC IP address. get usb0 IP address and replace the last
@@ -729,9 +641,13 @@ class BMCAccessor(object):
                 try:
                     result = subprocess.run(tpm_command, shell=True, capture_output=True, check=True, text=True)
                 except subprocess.CalledProcessError as e:
-                    print(f"[_handle_legacy_password] tpm2_createprimary (stdin, attempt={attempt}) failed: returncode={e.returncode}", file=sys.stderr)
+                    self._log(
+                        "error",
+                        f"[_handle_legacy_password] tpm2_createprimary "
+                        f"(stdin, attempt={attempt}) failed: "
+                        f"returncode={e.returncode}")
                     if e.stderr:
-                        print(f"[_handle_legacy_password] stderr: {e.stderr.strip()}", file=sys.stderr)
+                        self._log("error", f"[_handle_legacy_password] stderr: {e.stderr.strip()}")
                     raise Exception(f"Failed to create primary with stdin: {e}")
 
             symcipher_pattern = r"symcipher:\s+([\da-fA-F]+)"
@@ -837,15 +753,15 @@ class BMCAccessor(object):
         self.rf_client.update_credentials(user, password)
         return self.rf_client.login()
 
-    @staticmethod
-    def _report_bmc_login_flow(flow_steps):
+    def _report_bmc_login_flow(self, flow_steps):
         failed = any("'" in step for step in flow_steps)
         status = 'Fail' if failed else 'Pass'
-        print(f'-- BMC Login {status}, Flow: {"->".join(flow_steps)}')
+        self._log("error" if failed else "info",
+                  f'BMC Login {status}, Flow: {"->".join(flow_steps)}')
 
     def login(self, password=None):
         '''Establish a Redfish session as BMC_NOS_ACCOUNT (multi-step fallback).'''
-        print('Login to BMC')
+        self._log("info", 'Login to BMC')
         flow = []
         tpm_password = (
             password if password is not None else self.get_login_password())
