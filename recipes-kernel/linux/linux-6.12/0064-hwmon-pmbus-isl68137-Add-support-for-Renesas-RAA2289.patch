@@ -6,21 +6,22 @@ Subject: [PATCH] hwmon: pmbus/isl68137: Add support for Renesas RAA228942 and
 
 Add I2C device IDs for Renesas RAA228942 and RAA228943.
 
-Both devices use the existing 2-rail non-TC behavior. RAA228943 also
-stores its VOUT OV/UV fault tolerances in vendor DMA registers instead
-of the standard PMBus limit registers. Add a dedicated variant that
-reads the per-page DMA tolerance and returns the absolute fault limit
-as VOUT_COMMAND (VID) plus or minus that tolerance.
+RAA228942 and RAA228943 need VMON suppressed and the under-temperature /
+POUT_MAX limits masked, so each receives its own variant rather than
+altering the shared 2-rail non-TC case. RAA228943 additionally stores its
+VOUT OV/UV fault tolerances in vendor DMA registers instead of the
+standard PMBus limit registers; its variant returns VOUT_COMMAND (VID)
+plus or minus the per-page DMA tolerance.
 
-The dedicated variant keeps the DMA behavior isolated to RAA228943.
-RAA228942 and all existing devices retain their current behavior.
+raa_dmpvr2_2rail_nontc is left untouched, so RAA228228 and all other
+existing devices retain their current behavior.
 
 Signed-off-by: Dawei Liu <dawei.liu.jy@renesas.com>
 Signed-off-by: Vasily Vityukov <vvityukov@nvidia.com>
 ---
- Documentation/hwmon/isl68137.rst | 23 +++++++++++++++++++++++
- drivers/hwmon/pmbus/isl68137.c   | 116 +++++++++++++++++++++++++++++++++++++++-
- 2 files changed, 138 insertions(+), 1 deletion(-)
+ Documentation/hwmon/isl68137.rst |   23 ++++++++
+ drivers/hwmon/pmbus/isl68137.c   |  112 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 135 insertions(+)
 
 diff --git a/Documentation/hwmon/isl68137.rst b/Documentation/hwmon/isl68137.rst
 index 0e71b22047f8..1a1424dd640f 100644
@@ -57,7 +58,6 @@ index 0e71b22047f8..1a1424dd640f 100644
  
      Prefix: 'raa229001'
 diff --git a/drivers/hwmon/pmbus/isl68137.c b/drivers/hwmon/pmbus/isl68137.c
-index 7e53fb1..a835786 100644
 --- a/drivers/hwmon/pmbus/isl68137.c
 +++ b/drivers/hwmon/pmbus/isl68137.c
 @@ -21,6 +21,9 @@
@@ -70,7 +70,7 @@ index 7e53fb1..a835786 100644
  enum chips {
  	isl68137,
  	isl68220,
-@@ -68,6 +71,7 @@ enum variants {
+@@ -68,6 +71,7 @@
  	raa_dmpvr2_1rail,
  	raa_dmpvr2_2rail,
  	raa_dmpvr2_2rail_nontc,
@@ -78,7 +78,7 @@ index 7e53fb1..a835786 100644
  	raa_dmpvr2_3rail,
  	raa_dmpvr2_hv,
  };
-@@ -178,6 +182,104 @@ static int raa_dmpvr2_read_word_data(struct i2c_client *client, int page,
+@@ -196,6 +200,105 @@
  	return ret;
  }
  
@@ -150,7 +150,8 @@ index 7e53fb1..a835786 100644
 +	if (vid_raw < 0)
 +		return vid_raw;
 +
-+	return is_ov_limit ? (vid_raw + tol_raw) : (vid_raw - tol_raw);
++	return clamp_val(is_ov_limit ? (vid_raw + tol_raw) :
++			 (vid_raw - tol_raw), 0, 0xFFFF);
 +}
 +
 +static int raa228943_read_word_data(struct i2c_client *client, int page,
@@ -183,32 +184,25 @@ index 7e53fb1..a835786 100644
  static struct pmbus_driver_info raa_dmpvr_info = {
  	.pages = 3,
  	.format[PSC_VOLTAGE_IN] = direct,
-@@ -244,9 +346,19 @@ static int isl68137_probe(struct i2c_client *client)
+@@ -269,6 +372,13 @@
+ 		info->pages = 2;
  		info->read_word_data = raa_dmpvr2_read_word_data;
  		break;
- 	case raa_dmpvr2_2rail_nontc:
++	case raa_dmpvr2_2rail_nontc_vidrel:
 +		info->func[0] &= ~PMBUS_HAVE_VMON;
 +		info->func[0] &= ~PMBUS_HAVE_TEMP3;
 +		info->func[1] &= ~PMBUS_HAVE_TEMP3;
 +		info->pages = 2;
-+		info->read_word_data = raa_dmpvr2_nontc_read_word_data;
-+		break;
-+	case raa_dmpvr2_2rail_nontc_vidrel:
-+		info->func[0] &= ~PMBUS_HAVE_VMON;
- 		info->func[0] &= ~PMBUS_HAVE_TEMP3;
- 		info->func[1] &= ~PMBUS_HAVE_TEMP3;
--		fallthrough;
-+		info->pages = 2;
 +		info->read_word_data = raa228943_read_word_data;
 +		break;
- 	case raa_dmpvr2_2rail:
- 		info->pages = 2;
+ 	case raa_dmpvr2_3rail:
  		info->read_word_data = raa_dmpvr2_read_word_data;
-@@ -311,6 +423,8 @@ static const struct i2c_device_id raa_dmpvr_id[] = {
+ 		break;
+@@ -329,6 +439,8 @@
  	{"raa228004", raa_dmpvr2_hv},
  	{"raa228006", raa_dmpvr2_hv},
  	{"raa228228", raa_dmpvr2_2rail_nontc},
-+	{"raa228942", raa_dmpvr2_2rail_nontc},
++	{"raa228942", raa_dmpvr2_2rail_nontc_vidrel},
 +	{"raa228943", raa_dmpvr2_2rail_nontc_vidrel},
  	{"raa229001", raa_dmpvr2_2rail},
  	{"raa229004", raa_dmpvr2_2rail},
