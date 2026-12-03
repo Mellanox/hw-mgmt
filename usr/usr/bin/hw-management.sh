@@ -4192,6 +4192,15 @@ do_start()
 	# iorw selects the CPLD bus by this indication, so it must be in place
 	# before the first CPLD access.
 	set_gpios "export" "v3000_lpc_support"
+	# SimX has no model of the AMD GPIO controller. The CPLD of these systems
+	# is on LPC, so the indication is a constant 0 there.
+	if check_simx && [ ! -e "$system_path"/v3000_lpc_support ]; then
+		case $sku in
+		HI198|HI202)
+			echo 0 > "$system_path"/v3000_lpc_support
+			;;
+		esac
+	fi
 	show_hw_info
 	pre_devtr_init || {
 		print_function_call "$0" "do_start" "pre_devtr_init failed"
