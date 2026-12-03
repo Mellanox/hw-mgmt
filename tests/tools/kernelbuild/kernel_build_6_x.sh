@@ -906,7 +906,10 @@ import_third_party_patches() {
             fi
             # One shared-kernel hunk in the v00.07.04 drop (edac Makefile)
             # has trailing context that drifted from kernel.org 6.12.94.
-            # patch(1) places it with fuzz. Keep the result on the stack.
+            # linux-6.12/third-party/6.12.94/ has the refreshed file, so
+            # quilt --fuzz=0 applies it. patch(1) remains the fallback
+            # when that copy is not the one selected. Keep the result
+            # on the stack.
             info "git apply rejected $name; applying with patch"
             command -v patch >/dev/null 2>&1 || {
                 echo "error: patch is required to apply $name" >&2
