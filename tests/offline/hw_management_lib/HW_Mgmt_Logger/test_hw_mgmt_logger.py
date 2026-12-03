@@ -390,7 +390,8 @@ class TestHWMgmtLogger(unittest.TestCase):
     def test_21_message_repeat_with_id(self):
         """Test message repeat with ID"""
         self.logger = HW_Mgmt_Logger(log_file=self.test_log_file,
-                                     log_level=HW_Mgmt_Logger.INFO)
+                                     log_level=HW_Mgmt_Logger.INFO,
+                                     repeated_msg_reduction=False)
 
         # Log same message 5 times with repeat limit of 2
         for i in range(5):
@@ -484,6 +485,135 @@ class TestHWMgmtLogger(unittest.TestCase):
 
         # Old messages should be removed
         self.assertLessEqual(len(self.logger.log_hash), HW_Mgmt_Logger.MAX_MSG_TIMEOUT_HASH_SIZE + 10)
+
+    # ========================================================================
+    # RepeatedMsgReduction Tests
+    # ========================================================================
+
+    def _read_log_lines(self):
+        """Return log file lines without the timestamp/level prefix"""
+        with open(self.test_log_file, 'r') as f:
+            return [line.rstrip("\n").split(" - ", 2)[2] for line in f if line.strip()]
+
+    def test_26_repeated_msg_reduction_default_off(self):
+        """RepeatedMsgReduction is off by default"""
+        self.logger = HW_Mgmt_Logger()
+        self.assertFalse(self.logger.repeated_msg_reduction)
+
+    def test_27_repeated_msg_reduction_collapse(self):
+        """Identical messages in a row are collapsed, summary is written on a different message"""
+        self.logger = HW_Mgmt_Logger(log_file=self.test_log_file,
+                                     log_level=HW_Mgmt_Logger.INFO,
+                                     repeated_msg_reduction=True)
+        for _ in range(5):
+            self.logger.info("Waiting for usb0 to be up")
+        self.logger.info("Done")
+
+        self.assertEqual(self._read_log_lines(), [
+            "Waiting for usb0 to be up",
+            "message repeated 4 times: [ Waiting for usb0 to be up]",
+            "Done",
+        ])
+
+    def test_28_repeated_msg_reduction_not_consecutive(self):
+        """Same message separated by another message is not collapsed"""
+        self.logger = HW_Mgmt_Logger(log_file=self.test_log_file,
+                                     log_level=HW_Mgmt_Logger.INFO,
+                                     repeated_msg_reduction=True)
+        for msg in ("A", "B", "A", "B"):
+            self.logger.info(msg)
+
+        self.assertEqual(self._read_log_lines(), ["A", "B", "A", "B"])
+
+    def test_29_repeated_msg_reduction_level_matters(self):
+        """Same text with a different level is not a repeat"""
+        self.logger = HW_Mgmt_Logger(log_file=self.test_log_file,
+                                     log_level=HW_Mgmt_Logger.INFO,
+                                     repeated_msg_reduction=True)
+        self.logger.info("Same text")
+        self.logger.error("Same text")
+
+        self.assertEqual(self._read_log_lines(), ["Same text", "Same text"])
+
+    def test_29a_repeated_msg_reduction_off(self):
+        """With the option off every message is written"""
+        self.logger = HW_Mgmt_Logger(log_file=self.test_log_file,
+                                     log_level=HW_Mgmt_Logger.INFO,
+                                     repeated_msg_reduction=False)
+        for _ in range(3):
+            self.logger.info("Same text")
+
+        self.assertEqual(self._read_log_lines(), ["Same text"] * 3)
+
+    def test_29b_repeated_msg_reduction_flush_on_stop(self):
+        """Pending summary is written when the logger is stopped"""
+        self.logger = HW_Mgmt_Logger(log_file=self.test_log_file,
+                                     log_level=HW_Mgmt_Logger.INFO,
+                                     repeated_msg_reduction=True)
+        for _ in range(3):
+            self.logger.info("Last message")
+        self.logger.stop()
+
+        self.assertEqual(self._read_log_lines(), [
+            "Last message",
+            "message repeated 2 times: [ Last message]",
+        ])
+
+    def test_29c_repeated_msg_reduction_set_runtime(self):
+        """Disabling at runtime flushes the summary; values on/off/bool are accepted"""
+        self.logger = HW_Mgmt_Logger(log_file=self.test_log_file,
+                                     log_level=HW_Mgmt_Logger.INFO,
+                                     repeated_msg_reduction=True)
+        self.logger.info("Msg")
+        self.logger.info("Msg")
+        self.logger.set_repeated_msg_reduction("off")
+        self.assertFalse(self.logger.repeated_msg_reduction)
+        self.logger.info("Msg")
+        self.logger.set_repeated_msg_reduction("on")
+        self.assertTrue(self.logger.repeated_msg_reduction)
+        self.logger.set_repeated_msg_reduction(0)
+        self.assertFalse(self.logger.repeated_msg_reduction)
+
+        self.assertEqual(self._read_log_lines(), [
+            "Msg",
+            "message repeated 1 times: [ Msg]",
+            "Msg",
+        ])
+
+    def test_29d_repeated_msg_reduction_with_repeat_id(self):
+        """Messages dropped by the id/repeat limit are not counted as repeated"""
+        self.logger = HW_Mgmt_Logger(log_file=self.test_log_file,
+                                     log_level=HW_Mgmt_Logger.INFO,
+                                     repeated_msg_reduction=True)
+        for _ in range(5):
+            self.logger.info("Limited", id="lim", log_repeat=1)
+        self.logger.info("Next")
+
+        self.assertEqual(self._read_log_lines(), ["Limited", "Next"])
+
+    @patch('syslog.openlog')
+    @patch('syslog.syslog')
+    def test_29e_repeated_msg_reduction_syslog(self, mock_syslog, mock_openlog):
+        """The same option works for syslog, separately from the log file"""
+        self.logger = HW_Mgmt_Logger(log_file=self.test_log_file,
+                                     log_level=HW_Mgmt_Logger.INFO,
+                                     syslog_level=HW_Mgmt_Logger.INFO,
+                                     repeated_msg_reduction=True)
+        for _ in range(3):
+            self.logger.info("Syslog msg")
+        self.logger.info("Other")
+
+        sent = [c.args[1] for c in mock_syslog.call_args_list]
+        self.assertEqual(sent, [
+            "INFO: Syslog msg",
+            "INFO: message repeated 2 times: [ Syslog msg]",
+            "INFO: Other",
+        ])
+        self.assertEqual(self._read_log_lines(), [
+            "Syslog msg",
+            "message repeated 2 times: [ Syslog msg]",
+            "Other",
+        ])
 
     # ========================================================================
     # Suspend/Resume Tests
