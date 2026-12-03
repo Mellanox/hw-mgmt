@@ -19,8 +19,9 @@
 # A same-named file under linux-<major.minor>/third-party/<kver>/ (then
 # linux-<major.minor>/third-party/) is a local fix and wins over both.
 # kernel_build_7_x.sh sources this file, so 7.x uses the same rules.
-# --apply-with-quilt applies every layer with quilt push --fuzz=0, the
-# command OPT packaging uses, instead of stg import (git apply).
+# Every NOS build applies patches with quilt push --fuzz=0, the command
+# OPT packaging uses. --apply-with-quilt selects that path. stg import
+# is no longer the default.
 #
 
 set -euo pipefail
@@ -64,7 +65,7 @@ SKIP_BUILD=0
 NO_RETRY=0
 DRY_RUN=0
 DEBUG=0
-APPLY_WITH_QUILT=0
+APPLY_WITH_QUILT=1
 
 info() {
     printf '==> %s\n' "$*"
@@ -181,12 +182,11 @@ Options:
   --apply-with-quilt, --apply_with_quilt
                    Apply every patch layer with
                    "quilt push --quiltrc - -a -q --fuzz=0".
-                   That is the command OPT packaging uses. The default
-                   remains stg import, which applies with git apply.
-                   A hunk git apply accepts can still fail here. The
-                   status-table series, third-party patches, and the BMC
-                   table are pushed in that order. The Dockerfile installs
-                   quilt for this option.
+                   That is the command OPT packaging uses, and it is the
+                   default for every NOS (nvos, opt, cumulus, sonic, dvs).
+                   The status-table series, third-party patches, and the
+                   BMC table are pushed in that order. The Dockerfile
+                   installs quilt.
   --no-retry       Do not start a second build after a failure.
   --dry-run        Check arguments, the patch table, and the container tools, then exit.
   --debug          Trace shell commands (set -x).
@@ -222,7 +222,7 @@ Tools:
   All of them are installed by the Dockerfile. tar, xz, git, stg (stgit),
   python3, make, wget or curl, and gcc (or the --cross-compile gcc) are
   checked in the container before the kernel is downloaded.
-  --apply-with-quilt checks for quilt instead of stg.
+  Quilt is required. It is the default apply path for every NOS.
   The packages for "make deb-pkg" (the Build-Depends of Linux 6.12
   scripts/package/mkdebian, used for ${KERNEL_SERIES}.x too) are debhelper, bc,
   bison, cpio, flex, kmod, rsync, libelf-dev, libssl-dev, and the gcc package
