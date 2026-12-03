@@ -517,6 +517,59 @@ class TestBMCAccessorPasswordGeneration:
                 accessor.get_login_password()
 
 
+class TestBMCAccessorLockFile:
+    """Tests for the TPM advisory lock file permissions"""
+
+    def test_lock_file_is_world_accessible_despite_umask(self, temp_dir):
+        """Lock created under a restrictive umask must still be 0666"""
+        accessor = BMCAccessor.__new__(BMCAccessor)
+        old_umask = os.umask(0o022)
+        try:
+            with patch.object(BMCAccessor, 'LOCK_DIR', temp_dir):
+                lock_fd = accessor._acquire_lock()
+                try:
+                    mode = os.stat(os.path.join(temp_dir, BMCAccessor.LOCK_FILE)).st_mode & 0o777
+                    assert mode == 0o666
+                finally:
+                    accessor._release_lock(lock_fd)
+        finally:
+            os.umask(old_umask)
+
+    def test_lock_chmod_failure_is_ignored(self, temp_dir):
+        """Non-owner fchmod (EPERM) must not break lock acquisition"""
+        accessor = BMCAccessor.__new__(BMCAccessor)
+        with patch.object(BMCAccessor, 'LOCK_DIR', temp_dir), \
+                patch('os.fchmod', side_effect=PermissionError()):
+            lock_fd = accessor._acquire_lock()
+            accessor._release_lock(lock_fd)
+
+    def test_lock_symlink_is_rejected_and_target_untouched(self, temp_dir):
+        """A symlink at the lock path must not be followed or chmod-ed"""
+        accessor = BMCAccessor.__new__(BMCAccessor)
+        target = os.path.join(temp_dir, 'target')
+        with open(target, 'w') as f:
+            f.write('x')
+        os.chmod(target, 0o600)
+        os.symlink(target, os.path.join(temp_dir, BMCAccessor.LOCK_FILE))
+        with patch.object(BMCAccessor, 'LOCK_DIR', temp_dir):
+            with pytest.raises(Exception, match="Cannot create lock file"):
+                accessor._acquire_lock()
+        assert os.stat(target).st_mode & 0o777 == 0o600
+
+    def test_lock_hardlinked_file_mode_untouched(self, temp_dir):
+        """A lock path that is a hard link to another file must not be chmod-ed"""
+        accessor = BMCAccessor.__new__(BMCAccessor)
+        target = os.path.join(temp_dir, 'target')
+        with open(target, 'w') as f:
+            f.write('x')
+        os.chmod(target, 0o600)
+        os.link(target, os.path.join(temp_dir, BMCAccessor.LOCK_FILE))
+        with patch.object(BMCAccessor, 'LOCK_DIR', temp_dir):
+            lock_fd = accessor._acquire_lock()
+            accessor._release_lock(lock_fd)
+        assert os.stat(target).st_mode & 0o777 == 0o600
+
+
 class TestBMCAccessorUserManagement:
     """Tests for user management (create_user, reset_user_password)"""
 
