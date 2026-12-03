@@ -15,6 +15,7 @@ import os
 import sys
 import base64
 import fcntl
+import stat
 
 # TBD:
 # Support token persistency later on and remove RedfishClient.__password
@@ -501,6 +502,7 @@ class BMCAccessor(object):
     # Serializes access when called async from multiple processes / permission levels.
     LOCK_DIR = "/run/lock"
     LOCK_FILE = "hw_management_get_login_password.lock"
+    LOCK_FILE_MODE = 0o666
     FLOCK_TIMEOUT_SEC = 10
     LEGACY_PLATFORM_PATTERN = r'N5\d{3}_LD'
 
@@ -577,9 +579,24 @@ class BMCAccessor(object):
         deadline = time.clock_gettime(time.CLOCK_MONOTONIC) + timeout_sec
         while True:
             try:
-                lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o666)
+                # O_NOFOLLOW: never follow a symlink planted in the shared dir.
+                lock_fd = os.open(lock_path,
+                                  os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o666)
             except OSError as e:
                 raise Exception(f"Cannot create lock file for TPM access: {e}") from e
+            try:
+                # The create mode above is reduced by the creator's umask, so a
+                # root-created lock would be 0644 and block other users.
+                # Change the mode only on a regular file that we own and that
+                # has no other hard links, so a planted link cannot make
+                # another file world-writable. Non-owners cannot chmod anyway.
+                st = os.fstat(lock_fd)
+                if (stat.S_ISREG(st.st_mode) and st.st_uid == os.geteuid() and
+                        st.st_nlink == 1 and
+                        stat.S_IMODE(st.st_mode) != self.LOCK_FILE_MODE):
+                    os.fchmod(lock_fd, self.LOCK_FILE_MODE)
+            except OSError:
+                pass
             try:
                 fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 return lock_fd
