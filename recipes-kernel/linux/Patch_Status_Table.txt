@@ -681,6 +681,7 @@ Kernel-6.1
 |0062-pinctrl-mlxbf3-Add-pinctrl-driver-support.patch             | d11f932808dc       | Feature upstream;skip[sonic,cumulus]     |            | BF3                                            |
 |0063-pinctrl-mlxbf3-set-varaiable-mlxbf3_pmx_funcs-storag.patch  | 743d3336029f       | Feature upstream;skip[sonic,cumulus]     |            | BF3                                            |
 |0064-pinctrl-mlxbf3-Remove-gpio_disable_free.patch               | 69657e60b8a7       | Feature upstream;skip[sonic,cumulus]     |            | BF3                                            |
+|0064-8-amd-xgbe-force-LEDs-off-on-admin-down-for-external-M.patch|                    | Downstream accepted                      |            | AMD XGBE: LEDs off on admin-down (ext. Marvell)|
 |0065-gpio-mlxbf3-Add-gpio-driver-support.patch                   | cd33f216d241       | Feature upstream;skip[sonic,cumulus]     |            | BF3                                            |
 |0066-gpio-mlxbf3-Support-add_pin_ranges.patch                    | 38a700efc510       | Feature upstream;skip[sonic,cumulus]     |            | BF3                                            |
 |0067-gpio-mlxbf3-Fix-error-message.patch                         |                    | Downstream;skip[sonic,cumulus]           |            | BF3                                            |
@@ -856,6 +857,7 @@ Kernel-6.12
 |0064-5-amd-xgbe-fix-sleep-while-atomic-on-suspend-resume.patch   | d6bdc685e19fa      | Feature upstream                         | 6.12.77    | backport upstream patch                        |
 |0064-6-amd-xgbe-fix-link-status-handling-in-xgbe_rx_adaptat.patch| 9285fe46130ca      | Feature upstream                         | 6.12.78    | backport upstream patch                        |
 |0064-7-amd-xgbe-prevent-CRC-errors-during-RX-adaptation-wit.patch| 4f9c20113f87d      | Feature upstream                         | 6.12.78    | backport upstream patch                        |
+|0064-8-amd-xgbe-force-LEDs-off-on-admin-down-for-external-M.patch|                    | Downstream accepted                      |            | AMD XGBE: LEDs off on admin-down (ext. Marvell)|
 |0069-nvme-pci-try-function-level-reset-on-init-failure.patch     | 5b2c214a9594       | Bugfix upstream                          | 6.12.43    | NVME SSD fallback recovery                     |
 |0070-nvme-pci-try-flr-on-controller-disable-failure.patch        |                    | Downstream accepted                      |            | NVME SSD FLR additional flow                   |
 |0072-iio-adc-max1363-Add-ability-to-set-scale-of-the-ADC.patch   |                    | Downstream accepted                      |            | MAX1363 Vdd reference for leakage A2D          |
