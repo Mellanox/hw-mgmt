@@ -314,6 +314,16 @@ find_i2c_bus()
         fi
     done
 
+    # udev "remove" events can arrive after hw-management stop has already
+    # deleted the I2C devices and removed $hw_management_path (including the
+    # "stopping" flag). In that case the missing infrastructure is expected,
+    # not an error - only trace it.
+    if [ ! -d "$config_path" ]; then
+        print_function_call "$0" "${FUNCNAME[0]}" \
+	    "hw-management is not running, skip bus_min:$bus_min bus_max:$bus_max"
+        exit 0
+    fi
+
     log_err "I2C infrastructure is not created"
     print_function_call "$0" "${FUNCNAME[0]}" \
 	"I2C infrastructure is not created bus_min:$bus_min bus_max:$bus_max"
