@@ -122,6 +122,9 @@ class CONST:
     # Default period for printing TC report (in sec.)
     PERIODIC_REPORT_TIME = 1 * 60
 
+    # Period for checking attention FAN insertion failure (in sec.)
+    ATTENTION_FAN_CHECK_PERIOD = 1
+
     # Default sensor configuration if not configured other value
     SENSOR_POLL_TIME_DEF = 30
     TEMP_INIT_VAL_DEF = 25.0
@@ -3600,6 +3603,7 @@ class ThermalManagement(hw_management_file_op):
         except (OSError, IOError):
             pass
         self.periodic_report_worker_timer = None
+        self.attention_fan_worker_timer = None
         self.cmd_arg = cmd_arg
 
         self.pwm_target = CONST.PWM_MAX
@@ -3987,6 +3991,17 @@ class ThermalManagement(hw_management_file_op):
         return fan_insert_failed
 
     # ---------------------------------------------------------------------
+    def _attention_fan_worker(self):
+        """
+        @summary: Timer handler. Check attention FAN insertion failure and run recovery if needed.
+        """
+        if self.state != CONST.RUNNING or self.exit.is_set():
+            return
+        if self._is_attention_fan_insertion_fail():
+            self.log.notice("Attention fan insertion failed, trying to recover", repeat=1)
+            self._attention_fan_insertion_recovery()
+
+    # ---------------------------------------------------------------------
     def _attention_fan_insertion_recovery(self):
         pwm = self.read_pwm(100)
         if pwm <= self.fan_steady_state_pwm:
@@ -4003,6 +4018,9 @@ class ThermalManagement(hw_management_file_op):
             exit_wait(self.exit, 1)
             if self.exit.is_set():
                 return
+        if self.state != CONST.RUNNING:
+            # TC was stopped while waiting, PWM is already handled by stop()
+            return
         self.log.info("Resuming normal operation: Setting pwm back to {}%".format(pwm), repeat=1)
         self._update_chassis_fan_speed(pwm, force=True)
         if self.pwm_worker_timer:
@@ -4822,6 +4840,12 @@ class ThermalManagement(hw_management_file_op):
             self.pwm_worker_timer = RepeatedTimer(
                 self.pwm_worker_poll_time, self._pwm_worker, auto_start=False)
 
+            # Attention FAN insertion failure check timer
+            if self.attention_fan_worker_timer:
+                self.attention_fan_worker_timer.stop()
+            self.attention_fan_worker_timer = RepeatedTimer(
+                CONST.ATTENTION_FAN_CHECK_PERIOD, self._attention_fan_worker, auto_start=True)
+
             fan_dir = self._get_chassis_fan_dir()
             self._update_system_flow_dir(fan_dir)
 
@@ -4849,6 +4873,10 @@ class ThermalManagement(hw_management_file_op):
             if self.periodic_report_worker_timer:
                 self.periodic_report_worker_timer.stop()
                 self.periodic_report_worker_timer = None
+
+            if self.attention_fan_worker_timer:
+                self.attention_fan_worker_timer.stop()
+                self.attention_fan_worker_timer = None
 
             # Stop all devices gracefully
             for dev_obj in self.dev_obj_list:
@@ -4909,11 +4937,6 @@ class ThermalManagement(hw_management_file_op):
             if self._is_i2c_control_with_bmc():
                 self.stop(reason="BMC has taken over i2c bus")
                 exit_wait(self.exit, 30)
-                continue
-
-            if self._is_attention_fan_insertion_fail():
-                self.log.notice("Attention fan insertion failed, trying to recover", repeat=1)
-                self._attention_fan_insertion_recovery()
                 continue
 
             if self._is_suspend():
