@@ -481,6 +481,8 @@ CONFIG_MLXREG_HOTPLUG=m
 CONFIG_MLXREG_IO=m
 CONFIG_MLX_WDT=m
 # CONFIG_ASPEED_BT_IPMI_BMC is not set
+# Tristate since 0260; =m fails modpost, disable_cpufreq() is not exported
+# CONFIG_ARM_TEGRA124_CPUFREQ is not set
 
 [aspeed:downstream]
 # RTC on I2C bus
