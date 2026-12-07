@@ -1236,6 +1236,23 @@ check_asic_chipup_status()
 	return 1
 }
 
+# Return 0 if the SDK has initialized the ASIC (sx_core exposes the ASIC
+# temperature label only while the SDK is up). Used to decide whether the
+# chipup state saved in /run by a previous stop is still valid: if the SDK is
+# not running, creating mlxsw_minimal now would race with the SDK start-up reset
+# (MRSR) and leave the driver latched in FW status RUNNING_RESET (0 RPM / 0 C).
+# The sxcore add event does the chipup once the SDK is initialized.
+check_sdk_asic_started()
+{
+	local asic_idx=${1:-0}
+
+	if [ -f "/sys/module/sx_core/asic${asic_idx}/temperature/label" ]; then
+		return 0
+	fi
+	print_function_call "$0" "${FUNCNAME[0]}" "SDK not started for asic:$asic_idx"
+	return 1
+}
+
 # SODIMM temperatures (C) for setting in scale 1000
 SODIMM_TEMP_CRIT=95000
 SODIMM_TEMP_MAX=85000
