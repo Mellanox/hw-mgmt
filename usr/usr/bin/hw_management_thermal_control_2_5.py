@@ -216,6 +216,17 @@ class CONST:
     # so we need to wait for SDK load timeout to avoid false error handling
     SDK_LOAD_TIMEOUT_SEC = 60
 
+    # Minimum main loop poll period in seconds
+    MAIN_LOOP_POLL_PERIOD_MIN = 1
+    # Maximum main loop poll period in seconds
+    MAIN_LOOP_POLL_PERIOD_MAX = 20
+    # Main loop poll period in seconds when attention FANs are configured.
+    # Needed to detect FAN insertion failure in time.
+    MAIN_LOOP_POLL_PERIOD_ATTENTION_FAN = 1
+
+    # Module scan period in seconds
+    MODULE_SCAN_PERIOD = 30
+
     # subclass with CPLD reg definition
     class CPLD_REG:
         """
@@ -4880,6 +4891,7 @@ class ThermalManagement(hw_management_file_op):
 
         # main loop
         while not self.exit.is_set():
+            loop_start_ts = current_milli_time()
             try:
                 log_level = int(self.read_file(CONST.LOG_LEVEL_FILENAME))
                 if log_level != self.cmd_arg["verbosity"]:
@@ -4911,24 +4923,23 @@ class ThermalManagement(hw_management_file_op):
                 exit_wait(self.exit, 30)
                 continue
 
-            if self._is_attention_fan_insertion_fail():
-                self.log.notice("Attention fan insertion failed, trying to recover", repeat=1)
-                self._attention_fan_insertion_recovery()
-                continue
-
             if self._is_suspend():
                 self.stop(reason="suspend")
                 exit_wait(self.exit, 5)
                 continue
+
+            if self._is_attention_fan_insertion_fail():
+                self.log.notice("Attention fan insertion failed, trying to recover", repeat=1)
+                self._attention_fan_insertion_recovery()
             self.start(reason="resume")
 
             if current_milli_time() >= module_scan_timeout:
                 self.module_scan()
-                module_scan_timeout = current_milli_time() + 30 * 1000
+                module_scan_timeout = current_milli_time() + CONST.MODULE_SCAN_PERIOD * 1000
 
             pwm_list = {}
-            # set maximum next poll timestamp = 60 sec
-            timestamp_next = current_milli_time() + 60 * 1000
+            # set maximum next poll timestamp = maximum main loop poll period
+            timestamp_next = current_milli_time() + CONST.MAIN_LOOP_POLL_PERIOD_MAX * 1000
 
             # collect errors
             curr_timestamp = current_milli_time()
@@ -5026,12 +5037,14 @@ class ThermalManagement(hw_management_file_op):
 
             sleep_ms = int(timestamp_next - current_milli_time())
 
-            # Poll time should not be smaller than 1 sec to reduce system load
-            # and not more 20 sec to have a good reaction for suspend mode change polling
-            if sleep_ms < 1 * 1000:
-                sleep_ms = 1 * 1000
-            elif sleep_ms > 20 * 1000:
-                sleep_ms = 20 * 1000
+            # Poll time should not be smaller than minimum main loop poll period to reduce system load
+            sleep_ms = max(sleep_ms, CONST.MAIN_LOOP_POLL_PERIOD_MIN * 1000)
+
+            if self.attention_fans:
+                # Keep the loop period ~1 sec to detect attention FAN insertion failure in time.
+                # The period is counted from the loop start, so the time spent in the loop is compensated.
+                loop_remain_ms = loop_start_ts + CONST.MAIN_LOOP_POLL_PERIOD_ATTENTION_FAN * 1000 - current_milli_time()
+                sleep_ms = min(sleep_ms, max(loop_remain_ms, 0))
             exit_wait(self.exit, sleep_ms / 1000)
 
     # ----------------------------------------------------------------------
