@@ -677,8 +677,8 @@ function restore_i2c_bus_frequency_default()
 		if [ -f $config_path/default_i2c_freq ]; then
 			i2c_freq=$(< $config_path/default_i2c_freq)
 			/usr/bin/iorw -b "$i2c_freq_reg" -w -l1 -v"$i2c_freq"
-			chipup_test_time=5
 		fi
+		chipup_test_time=5
 		;;
 	VMOD0014)
 			chipup_test_time=5
