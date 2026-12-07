@@ -4404,6 +4404,19 @@ do_chip_up_down()
 			exit 0
 		fi
 		chipup_delay=$(< $config_path/chipup_delay)
+		# sxcore add (SDK init) is the only caller that passes the ASIC PCI path.
+		# If the minimal device already exists here it was probed before the SDK
+		# reset (MRSR) and may be latched in FW status RUNNING_RESET, so re-probe
+		# it instead of skipping.
+		if [ -n "$asic_pci_bus" ] && [ -d /sys/bus/i2c/devices/"$asic_i2c_bus"-"$i2c_asic_addr_name" ] && [[ ${minimal_unsupported:-0} -eq 0 ]]; then
+			print_function_call "$0" "do_chip_up_down" \
+				"chipup re-probe asic:$asic_index bus:$asic_i2c_bus addr:$i2c_asic_addr_name"
+			set_i2c_bus_frequency_400KHz
+			echo $i2c_asic_addr > /sys/bus/i2c/devices/i2c-"$asic_i2c_bus"/delete_device
+			restore_i2c_bus_frequency_default
+			# Device is counted as chipped-up; the re-create below counts it again.
+			change_file_counter "$config_path/asic_chipup_completed" -1
+		fi
 		if [ ! -d /sys/bus/i2c/devices/"$asic_i2c_bus"-"$i2c_asic_addr_name" ] && [[ ${minimal_unsupported:-0} -eq 0 ]]; then
 			sleep "$chipup_delay"
 			set_i2c_bus_frequency_400KHz
@@ -4533,8 +4546,9 @@ case $ACTION in
 		_hw_management_install_i2c_trace_exit_trap
 		do_start
 		# In SPC1/SPC2 switches that uses minimal driver, re-storing the state
-		# of asic chipup for the restart scenario.
-		check_asic_chipup_status && do_chip_up_down 1 1
+		# of asic chipup for the restart scenario. Restore only if the SDK is
+		# still up; otherwise leave chipup to the sxcore add event (SDK init).
+		check_asic_chipup_status && check_sdk_asic_started 0 && do_chip_up_down 1 1
 	;;
 	stop)
 		if [ -d /var/run/hw-management ]; then
@@ -4661,8 +4675,9 @@ case $ACTION in
 			set_spc1_port_cpld
 		fi
 		# In SPC1/SPC2 switches that uses minimal driver, re-storing the state
-		# of asic chipup for the restart scenario.
-		check_asic_chipup_status && do_chip_up_down 1 1
+		# of asic chipup for the restart scenario. Restore only if the SDK is
+		# still up; otherwise leave chipup to the sxcore add event (SDK init).
+		check_asic_chipup_status && check_sdk_asic_started 0 && do_chip_up_down 1 1
 	;;
 	reset-cause)
 		for f in $system_path/reset_*;
