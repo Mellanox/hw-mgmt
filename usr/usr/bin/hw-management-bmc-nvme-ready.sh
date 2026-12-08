@@ -4,8 +4,8 @@
 # Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 #
 # BMC-equipped platforms: on BMC shutdown/reboot request
-# (cpu_shutdown_req / graceful_power_off — used by both graceful wait and
-# the shorter non-graceful BMC window), quiesce NVMe storage and assert
+# (cpu_shutdown_req, the host view of the BMC graceful request; used by
+# both graceful wait and the shorter non-graceful BMC window), quiesce NVMe storage and assert
 # cpu_power_off_ready so BMC powerctrl can complete wait_for_cpu_shutdown()
 # before removing host/aux power.
 #
@@ -15,13 +15,18 @@
 set -u
 
 readonly LOGGER_TAG="hw-management-bmc-nvme-ready"
-readonly HW_MGMT_SYSTEM=/var/run/hw-management/system
+# Overridable for offline tests; defaults are the on-target paths.
+readonly HW_MGMT_SYSTEM=${HW_MGMT_NVME_SYSFS_DIR:-/var/run/hw-management/system}
+readonly RUN_DIR=${HW_MGMT_NVME_RUN_DIR:-/run}
 readonly READY_FILE=${HW_MGMT_SYSTEM}/cpu_power_off_ready
-readonly LOCK_FILE=/run/hw-management-bmc-nvme-ready.lock
-readonly SEQ_FILE=/run/hw-management-bmc-nvme-ready.seq
-readonly SEQ_LOCK=/run/hw-management-bmc-nvme-ready.seq.lock
+readonly LOCK_FILE=${RUN_DIR}/hw-management-bmc-nvme-ready.lock
+readonly SEQ_FILE=${RUN_DIR}/hw-management-bmc-nvme-ready.seq
+readonly SEQ_LOCK=${RUN_DIR}/hw-management-bmc-nvme-ready.seq.lock
 readonly REQ_FILE=${HW_MGMT_SYSTEM}/cpu_shutdown_req
-readonly GRACE_FILE=${HW_MGMT_SYSTEM}/graceful_power_off
+# The host has no system/graceful_power_off node (only the BMC does). The
+# BMC re-arm (graceful_power_off 1->0->1) is seen on the host as cpu_shutdown_req,
+# so the grace checks use the same node. Without this the checks were skipped.
+readonly GRACE_FILE=${REQ_FILE}
 # Wall-clock budget for sync + flushbufs after the BMC request is
 # asserted. Re-arm gap (graceful_power_off=0 for 1s) is separate so
 # it does not steal this window. Default 3s vs BMC REBOOT_TO 5s.
@@ -106,7 +111,7 @@ flush_nvme_block_devices() {
 	fi
 
 	shopt -s nullglob
-	devs=(/dev/nvme*n*)
+	devs=(${HW_MGMT_NVME_DEV_GLOB:-/dev/nvme*n*})
 	shopt -u nullglob
 
 	for dev in "${devs[@]}"; do
