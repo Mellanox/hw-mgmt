@@ -36,6 +36,12 @@
 #   Note: SRST (bit0), not EXTRST (bit1), distinguishes soft_reboot vs unknown
 #   when warm evidence is present. No-WDT/EXTRST-clear is unknown, not soft.
 # Hardware / domain-detail flags under OUT_DIR/domains/.
+# Kernel restart reason (patch 0015-watchdog-aspeed-tag-restart-reason-in-WDT-
+# reload-val): watchdogN/last_restart exists only on a watchdog node with
+# aspeed,restart-reason-tag. It splits a WDT0 reset, which the SCU logs show the
+# same way for all four, into domains/reset_kernel_reboot | reset_kernel_panic |
+# reset_kernel_emergency | reset_wdt_expired. The string is kept in
+# raw_wdt_last_restart. Primary flags do not depend on it.
 # After export: W1C-clear only bits from the exported snapshot (SCU0 0x050
 # SRST|EXTRST that were set, SCU0 0x060 ABR if set, exported WDT words;
 # skip SCU1 0x050). Avoids wiping newer live MMIO on stale env re-run.
@@ -53,6 +59,8 @@ ENV_SCU0_LOG1="${ENV_SCU0_LOG1:-reset_cause_scu0_1}"
 ENV_SCU0_LOG2="${ENV_SCU0_LOG2:-reset_cause_scu0_2}"
 ENV_SCU1_LOG0="${ENV_SCU1_LOG0:-reset_cause_scu1_0}"
 ENV_SCU1_LOG3="${ENV_SCU1_LOG3:-reset_cause_scu1_3}"
+# Empty: first readable /sys/class/watchdog/watchdog*/last_restart.
+WDT_LAST_RESTART="${WDT_LAST_RESTART:-}"
 # Set to 0 to skip MMIO write-1-to-clear after export (offline tests / debug).
 CLEAR_SCU_RESET_LOG="${CLEAR_SCU_RESET_LOG:-1}"
 
@@ -169,6 +177,18 @@ set_primary_reset_file() {
 
 set_domain_reset_file() {
 	echo "$2" >"${DOMAINS_DIR}/reset_$1"
+}
+
+read_wdt_last_restart() {
+	_lr="${WDT_LAST_RESTART}"
+	if [ -z "${_lr}" ]; then
+		for _lr in /sys/class/watchdog/watchdog*/last_restart; do
+			[ -r "${_lr}" ] && break
+		done
+	fi
+	[ -r "${_lr}" ] || return 1
+	read -r wdt_last_restart _ <"${_lr}" || return 1
+	[ -n "${wdt_last_restart}" ]
 }
 
 # Pre-v2 primary flags at bmc/ root (hardware detail now under domains/). v3 primaries are
@@ -355,6 +375,26 @@ set_domain_reset_file security_watchdog2 "${security_watchdog2}"
 set_domain_reset_file abr "${abr}"
 set_domain_reset_file wdt7_sw "${wdt7_sw}"
 set_domain_reset_file others "${others}"
+
+kernel_reboot=0
+kernel_panic=0
+kernel_emergency=0
+wdt_expired=0
+if read_wdt_last_restart; then
+	case "${wdt_last_restart}" in
+	reboot) kernel_reboot=1 ;;
+	panic) kernel_panic=1 ;;
+	emergency) kernel_emergency=1 ;;
+	watchdog) wdt_expired=1 ;;
+	esac
+	echo "${wdt_last_restart}" >"${OUT_DIR}/raw_wdt_last_restart"
+else
+	rm -f "${OUT_DIR}/raw_wdt_last_restart"
+fi
+set_domain_reset_file kernel_reboot "${kernel_reboot}"
+set_domain_reset_file kernel_panic "${kernel_panic}"
+set_domain_reset_file kernel_emergency "${kernel_emergency}"
+set_domain_reset_file wdt_expired "${wdt_expired}"
 
 if [ "${CLEAR_SCU_RESET_LOG}" != "0" ]; then
 	clear_scu_reset_logs
