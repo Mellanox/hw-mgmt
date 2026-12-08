@@ -416,6 +416,70 @@ SHIM
     fi
 fi
 
+# ── kernel restart reason (watchdogN/last_restart) ───────────────────────────
+
+echo ""
+echo "== kernel restart reason export (mocked last_restart) =="
+
+if [[ ! -f "$GET_RESET_CAUSE_SCRIPT" ]]; then
+    warn "skipping last_restart test (script missing)"
+else
+    LR_BIN="$WORK/lr_bin"
+    mkdir -p "$LR_BIN"
+    # Warm WDT fingerprint: all four reasons look the same in the SCU logs.
+    cat >"$LR_BIN/fw_printenv" <<'SHIM'
+#!/bin/sh
+case "$2" in
+reset_cause_scu0_0) echo "0x00000000" ;;
+reset_cause_scu0_1) echo "0x00000000" ;;
+reset_cause_scu0_2) echo "0x00000000" ;;
+reset_cause_scu1_0) echo "0x00000000" ;;
+reset_cause_scu1_3) echo "0x00000004" ;;
+*) exit 1 ;;
+esac
+SHIM
+    chmod +x "$LR_BIN/fw_printenv"
+    LR_FILE="$WORK/last_restart"
+
+    # value -> the one domain flag expected to be 1 ("-" = none)
+    for lr_case in reboot:kernel_reboot panic:kernel_panic \
+                   emergency:kernel_emergency watchdog:wdt_expired \
+                   none:- unknown:-; do
+        lr_val="${lr_case%%:*}"
+        lr_flag="${lr_case##*:}"
+        LR_OUT="$WORK/lr_out_${lr_val}"
+        echo "$lr_val" >"$LR_FILE"
+        PATH="$LR_BIN:$PATH" OUT_DIR="$LR_OUT" CLEAR_SCU_RESET_LOG=0 \
+            WDT_LAST_RESTART="$LR_FILE" \
+            sh "$GET_RESET_CAUSE_SCRIPT" >/dev/null 2>&1
+        for d in kernel_reboot kernel_panic kernel_emergency wdt_expired; do
+            want=0
+            [[ "$d" == "$lr_flag" ]] && want=1
+            check_file_value "$LR_OUT/domains/reset_$d" "$want" \
+                "last_restart=$lr_val: domains/reset_$d=$want"
+        done
+        check_file_value "$LR_OUT/raw_wdt_last_restart" "$lr_val" \
+            "last_restart=$lr_val: raw_wdt_last_restart"
+        check_file_value "$LR_OUT/reset_soft_reboot" "1" \
+            "last_restart=$lr_val: primary reset_soft_reboot unchanged"
+    done
+
+    # Attribute missing (no aspeed,restart-reason-tag): flags 0, no raw file.
+    LR_OUT="$WORK/lr_out_missing"
+    PATH="$LR_BIN:$PATH" OUT_DIR="$LR_OUT" CLEAR_SCU_RESET_LOG=0 \
+        WDT_LAST_RESTART="$WORK/no_such_last_restart" \
+        sh "$GET_RESET_CAUSE_SCRIPT" >/dev/null 2>&1
+    for d in kernel_reboot kernel_panic kernel_emergency wdt_expired; do
+        check_file_value "$LR_OUT/domains/reset_$d" "0" \
+            "last_restart missing: domains/reset_$d=0"
+    done
+    if [[ -e "$LR_OUT/raw_wdt_last_restart" ]]; then
+        fail "last_restart missing: raw_wdt_last_restart must not exist"
+    else
+        ok "last_restart missing: no raw_wdt_last_restart"
+    fi
+fi
+
 # ── reset-cause-logger smoke test ─────────────────────────────────────────────
 
 echo ""
