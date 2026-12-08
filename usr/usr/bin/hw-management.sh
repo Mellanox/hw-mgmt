@@ -2898,16 +2898,16 @@ sn66xx_specific()
 
 		# Set according to front (inlet) fan max, 18700
 		echo 18700 > $config_path/fan_max_speed
-		# Set to rear (outlet) fan min, 3650 (according to fan vendor table)
-		echo 3650 > $config_path/fan_min_speed
+		# Set to rear (outlet) fan min, 5100 (according to fan vendor table)
+		echo 5100 > $config_path/fan_min_speed
 
 		# Set FAN front (inlet) speed limits
 		echo 18700 > $config_path/fan_front_max_speed
-		echo 4500 > $config_path/fan_front_min_speed
+		echo 6300 > $config_path/fan_front_min_speed
 
 		# Set FAN rear (outlet) speed limits
 		echo 15100 > $config_path/fan_rear_max_speed
-		echo 3650 > $config_path/fan_rear_min_speed
+		echo 5100 > $config_path/fan_rear_min_speed
 
 		echo 27500 > $config_path/psu_fan_max
 		# Set as 20% of max speed
