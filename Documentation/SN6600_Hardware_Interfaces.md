@@ -88,11 +88,11 @@ domain, and **no** leakage monitoring.
 | `config/system_flow_capability` | Chassis airflow direction | `C2P` |
 | `config/fan_drwr_num` | Fan drawer count (runtime) | **0** at init; updated by `hw-management-thermal-events.sh` when mlxreg fan hwmon appears |
 | `config/fan_max_speed` | Global fan max RPM reference | 18700 |
-| `config/fan_min_speed` | Global fan min RPM reference | 3650 |
+| `config/fan_min_speed` | Global fan min RPM reference | 5100 |
 | `config/fan_front_max_speed` | Front (inlet) fan max RPM | 18700 |
-| `config/fan_front_min_speed` | Front (inlet) fan min RPM | 4500 |
+| `config/fan_front_min_speed` | Front (inlet) fan min RPM | 6300 |
 | `config/fan_rear_max_speed` | Rear (outlet) fan max RPM | 15100 |
-| `config/fan_rear_min_speed` | Rear (outlet) fan min RPM | 3650 |
+| `config/fan_rear_min_speed` | Rear (outlet) fan min RPM | 5100 |
 | `config/psu_fan_max` | PSU internal fan max RPM | 27500 |
 | `config/psu_fan_min` | PSU internal fan min RPM (20% of max) | 5500 |
 | `config/tc_config.json` | Thermal control policy | Copied from `tc_config_sn6600.json` at init (see [Thermal Control](#thermal-control)) |
@@ -507,8 +507,8 @@ HI186 enables thermal control (unlike SN6600_LD which uses
 | Airflow profile | `C2P` |
 | Fan drawers in sensor list | `drwr1`..`drwr5` |
 | PSUs in sensor list | `psu1`..`psu4` |
-| Front fan RPM range | 4500 – 18700 |
-| Rear fan RPM range | 3650 – 15100 |
+| Front fan RPM range | 6300 – 18700 |
+| Rear fan RPM range | 5100 – 15100 |
 | PWM floor | 30% |
 
 Thermal daemon maps fan tachometers to logical drawers (`drwr<N>`) for fan
