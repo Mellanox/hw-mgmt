@@ -73,6 +73,7 @@ thermal_control_configs_path="/etc/hw-management-thermal"
 i2c_freq_400=0xf
 i2c_freq_reg=0x2004
 # ASIC PCIe Ids.
+spc1_pci_id=cb84
 spc3_pci_id=cf70
 spc4_pci_id=cf80
 spc5_pci_id=cf82
@@ -2059,12 +2060,14 @@ sn2201_specific()
 	local cpu_bus_offset=51
 	echo 2 > $config_path/cpld_num
 	i2c_asic_bus_default=6
-	hotplug_fans=4
-	echo 1 > $config_path/fan_dir_eeprom
-	echo 22000 > $config_path/fan_max_speed
-	echo 2200 > $config_path/fan_min_speed
-	echo 16000 > $config_path/psu_fan_max
-	echo 2500 > $config_path/psu_fan_min
+	if [[ "$sku" != "HI205" ]]; then
+		hotplug_fans=4
+		echo 1 > $config_path/fan_dir_eeprom
+		echo 22000 > $config_path/fan_max_speed
+		echo 2200 > $config_path/fan_min_speed
+		echo 16000 > $config_path/psu_fan_max
+		echo 2500 > $config_path/psu_fan_min
+	fi
 	cpld2_ver=$(i2cget -f -y 1 0x3d 0x01)
 	cpld2_ver=${cpld2_ver:2}
 	echo $(( 16#$cpld2_ver )) > $system_path/cpld2_version
@@ -2092,6 +2095,14 @@ sn2201_specific()
 		hotplug_psus=0
 		psu_count=0
 		thermal_control_config="$thermal_control_configs_path/tc_config_msn2201_busbar.json"
+	elif [ "$sku" == "HI205" ]; then
+		hotplug_pwrs=0
+		hotplug_psus=0
+		hotplug_fans=0
+		max_tachos=0
+		psu_count=0
+		minimal_unsupported=1
+		thermal_control_config="$thermal_control_configs_path/tc_config_not_supported.json"
 	else
 		hotplug_pwrs=2
 		hotplug_psus=2
@@ -3497,6 +3508,9 @@ set_asic_pci_id()
 
 	# Get ASIC PCI Ids.
 	case $sku in
+	HI205)
+		asic_pci_id=$spc1_pci_id
+		;;
 	HI122|HI123|HI124|HI126|HI156|HI160|HI184)
 		asic_pci_id=$spc3_pci_id
 		;;

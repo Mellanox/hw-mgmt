@@ -10,6 +10,9 @@ source hw-management-helpers.sh
 board_type=`cat /sys/devices/virtual/dmi/id/board_name`
 
 if [ "$board_type" == "VMOD0014" ]; then
+	if [[ "$vm_sku" == "HI205" ]]; then
+		exit 0
+	fi
 	gpiobase=
 	for gpiochip in /sys/class/gpio/*; do
 		if [ -d "$gpiochip" ] && [ -e "$gpiochip"/label ]; then

@@ -1,0 +1,36 @@
+{
+    "swb": [
+        {
+            "key": "lm75_0",
+            "spec": "lm75 0x4b 2 swb_amb"
+        },
+        {
+            "key": "24c64_0",
+            "spec": "24c64 0x56 2 swb_info"
+        },
+        {
+            "key": "ads1015_0",
+            "spec": "ads1015 0x49 2 swb_pwrmon"
+        },
+        {
+            "key": "pmbus_0",
+            "spec": "pmbus 0x40 9 voltmon1"
+        }
+    ],
+    "pwr": [
+        {
+            "key": "lm5066i_0",
+            "spec": "lm5066i 0x15 3 pdb_hotswap"
+        }
+    ],
+    "platform": [
+        {
+            "key": "lm75_0",
+            "spec": "lm75 0x4f 8 cpu_amb"
+        },
+        {
+            "key": "powr1014_0",
+            "spec": "powr1014 0x37 8 cpu_pwrmon"
+        }
+    ]
+}
