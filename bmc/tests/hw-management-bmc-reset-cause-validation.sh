@@ -193,6 +193,8 @@ if [[ ! -f "$GET_RESET_CAUSE_SCRIPT" ]]; then
 else
     MOCK_BIN="$WORK/mock_bin"
     mkdir -p "$MOCK_BIN"
+    # Do not read the real last_restart when the tests run on a BMC.
+    export WDT_LAST_RESTART="$WORK/no_last_restart"
 
     # Case A: PWRST only (bit 11) - no SRST/EXTRST, no WDT/ABR -> reset_unknown
     # Domain power_on=1 from PWRST.
@@ -468,6 +470,46 @@ SHIM
         check_file_value "$LR_OUT/reset_soft_reboot" "$((1 - lr_wd))" \
             "last_restart=$lr_val: primary reset_soft_reboot=$((1 - lr_wd))"
     done
+
+    # Power cycle (SRST only): last_restart never changes the primary.
+    cat >"$LR_BIN/fw_printenv" <<'SHIM'
+#!/bin/sh
+case "$2" in
+reset_cause_scu0_0) echo "0xffffff31" ;;
+reset_cause_scu0_1) echo "0x00000000" ;;
+reset_cause_scu0_2) echo "0x00000000" ;;
+reset_cause_scu1_0) echo "0xffffef70" ;;
+reset_cause_scu1_3) echo "0x00000000" ;;
+*) exit 1 ;;
+esac
+SHIM
+    for lr_val in none watchdog; do
+        LR_OUT="$WORK/lr_out_srst_${lr_val}"
+        echo "$lr_val" >"$LR_FILE"
+        PATH="$LR_BIN:$PATH" OUT_DIR="$LR_OUT" CLEAR_SCU_RESET_LOG=0 \
+            WDT_LAST_RESTART="$LR_FILE" \
+            sh "$GET_RESET_CAUSE_SCRIPT" >/dev/null 2>&1
+        check_file_value "$LR_OUT/reset_pwr_cycle" "1" "SRST only, last_restart=$lr_val: reset_pwr_cycle=1"
+        check_file_value "$LR_OUT/reset_watchdog" "0" "SRST only, last_restart=$lr_val: reset_watchdog=0"
+        check_file_value "$LR_OUT/reset_soft_reboot" "0" "SRST only, last_restart=$lr_val: reset_soft_reboot=0"
+    done
+    for d in kernel_reboot kernel_panic kernel_emergency wdt_expired; do
+        check_file_value "$WORK/lr_out_srst_none/domains/reset_$d" "0" \
+            "SRST only, last_restart=none: domains/reset_$d=0"
+    done
+
+    # Back to the warm WDT fingerprint.
+    cat >"$LR_BIN/fw_printenv" <<'SHIM'
+#!/bin/sh
+case "$2" in
+reset_cause_scu0_0) echo "0x00000000" ;;
+reset_cause_scu0_1) echo "0x00000000" ;;
+reset_cause_scu0_2) echo "0x00000000" ;;
+reset_cause_scu1_0) echo "0x00000000" ;;
+reset_cause_scu1_3) echo "0x00000004" ;;
+*) exit 1 ;;
+esac
+SHIM
 
     # Attribute missing (no aspeed,restart-reason-tag): flags 0, no raw file.
     LR_OUT="$WORK/lr_out_missing"
