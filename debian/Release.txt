@@ -1,4 +1,47 @@
 ================================================================================
+- V.7.0070.2933
+- Wed, 09 Dec 2026
+--------------------------------------------------------------------------------
+
+- New features
+    - 
+
+- Bug fixes
+    - #5474600, hw-mgmt: thermal: Fix SN6600 fan speed limits, e89291f
+    - #N/A, hw-mgmt: kernel 6.12 BMC: Tag AST2700 WDT restart reason (#3284), f0e6a1c
+    - #5486241, hw-mgmt: scripts: Fix ASIC chipup retry delay, 0bd1acf
+    - #5484346, hw-mgmt: scripts: Lower "already active" log level to warning (#3275), 135d99c
+    - #5484355, hw-mgmt: scripts: Don't log ERR from find_i2c_bus after hw-management stop (#3277), 6fe0c28
+    - #5480162, hw-mgmt: scripts: Make TPM lock file accessible to all users, f979b87
+    - #5262241, hw-mgmt: patches: amd-xgbe: Force LEDs off on admin-down, d9a253e
+    - #5372757, hw-mgmt: patches: Update unplanned cpu reboot patches, 2cfbb09
+    - #5481850, hw-mgmt: patches: Scope RAA228942/943 isl68137 restrictions to own variants (#3254) (#3267), b97aa5f
+    - #N/A, hw-mgmt: .github: Add vvityukov to CODEOWNERS, 8d3a87f
+    - #5482434, hw-mgmt: sensors: Revert RAA228943 Temp 2 label change (#3262), 317ce66
+    - #N/A, Update changelog and release notes for V.7.0070.2932, b1dc102
+    - #7185652, hw-mgmt: scripts: Redfish pass messages to own logger instead of syslog, a4565f8
+    - #N/A, Update changelog and release notes for V.7.0070.2931, 3c5e9f0
+    - #5432760, hw-mgmt: virtual: Add PSU VPD for the MSN2700 virtual platform (#3208) (#3236), f11c410
+    - #5445084, hw-mgmt: scripts: Drop journal and dmesg from dump, copy logs to syslog, 1a461bf
+    - #5458233, hw-mgmt: virtual: Add PSU VPD for the SN6600 virtual platform, 714bfbf
+    - #5461322, hw-mgmt: scripts: Report Delta 2700 PSU FW version, c3af20f
+    - #N/A, Update changelog and release notes for V.7.0070.2930, 76ad01b
+    - #5439531, hw-mgmt: labels: Fix N6100_LD voltmon labels, 5936e98
+
+- Kernel Patches for New Features:
+    - 
+
+- For detailed patch list: Please view: https://github.com/Mellanox/hw-mgmt/blob/V.7.0070.2933/recipes-kernel/linux/Patch_Status_Table.txt
+
+- Known issues and limitations:
+    - Systems like sn2700 which contain delta 460 PSU may have "Error getting sensor data: dps460/#25: Can't read"
+      which is a temporary inaccessibility of certain alarm attributes read from the PSU.
+    - Systems may show a message of WARNING kernel: … supply vcc not found, using dummy regulator"
+    - Systems SN2010, SN2100, SN2410, SN2700 and SN2740 (and their "-B" variants) require the following flag in kernel cmdline:
+      "acpi_enforce_resources=lax acpi=noirq".
+
+
+================================================================================
 - V.7.0070.2932
 - Thu, 03 Dec 2026
 --------------------------------------------------------------------------------
