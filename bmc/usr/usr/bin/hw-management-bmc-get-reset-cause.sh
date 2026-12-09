@@ -23,7 +23,7 @@
 # Source priority per word: fw_printenv, then /proc/cmdline, then devmem.
 #
 # SONiC BMC primary cause (exactly one 1 under OUT_DIR) - v3:
-#   reset_pwr_cycle | reset_soft_reboot | reset_unknown
+#   reset_pwr_cycle | reset_soft_reboot | reset_watchdog | reset_unknown
 #   pwr_like = SRST|EXTRST; warm_evidence = WDT (0x070/0x080, bit31 excluded) | ABR (0x060 bit31)
 #   WDT7 SW (bit31 of 0x070 and 0x080) is exported as domains/reset_wdt7_sw but is not
 #   warm evidence: it is set on power-on and warm boots alike (BootMCU/ROM).
@@ -41,7 +41,8 @@
 # aspeed,restart-reason-tag. It splits a WDT0 reset, which the SCU logs show the
 # same way for all four, into domains/reset_kernel_reboot | reset_kernel_panic |
 # reset_kernel_emergency | reset_wdt_expired. The string is kept in
-# raw_wdt_last_restart. Primary flags do not depend on it.
+# raw_wdt_last_restart. "watchdog" also moves the soft_reboot primary to
+# reset_watchdog.
 # After export: W1C-clear only bits from the exported snapshot (SCU0 0x050
 # SRST|EXTRST that were set, SCU0 0x060 ABR if set, exported WDT words;
 # skip SCU1 0x050). Avoids wiping newer live MMIO on stale env re-run.
@@ -194,15 +195,17 @@ read_wdt_last_restart() {
 # Pre-v2 primary flags at bmc/ root (hardware detail now under domains/). v3 primaries are
 # replaced atomically above, not removed here. Belt for apt upgrade from pre-v2 exporter.
 remove_v1_primary_reset_files() {
-	for legacy in power_on watchdog software cpu security_watchdog2 others; do
+	for legacy in power_on software cpu security_watchdog2 others; do
 		rm -f "${OUT_DIR}/reset_${legacy}"
 	done
 }
 
-# Write all v3 primary flags first (atomic per file), then drop stale v1 root flags.
+# Write all primary flags first (atomic per file), then drop stale v1 root flags.
 publish_primary_reset_cause() {
 	set_primary_reset_file pwr_cycle "${pwr_cycle}" || return 1
-	set_primary_reset_file soft_reboot "${soft_reboot}" || return 1
+	# WDT0 expiry (last_restart "watchdog") is watchdog, not soft_reboot.
+	set_primary_reset_file watchdog "$((soft_reboot & wdt_expired))" || return 1
+	set_primary_reset_file soft_reboot "$((soft_reboot & !wdt_expired))" || return 1
 	set_primary_reset_file unknown "${unknown}" || return 1
 	remove_v1_primary_reset_files
 	return 0
@@ -355,9 +358,6 @@ else
 	unknown=1
 fi
 
-publish_primary_reset_cause || exit 1
-# Invariant: exactly one primary flag is 1 (pwr_cycle | soft_reboot | unknown).
-
 set_domain_reset_file power_on "${power_on}"
 set_domain_reset_file external "${external}"
 set_domain_reset_file watchdog "${watchdog}"
@@ -395,6 +395,10 @@ set_domain_reset_file kernel_reboot "${kernel_reboot}"
 set_domain_reset_file kernel_panic "${kernel_panic}"
 set_domain_reset_file kernel_emergency "${kernel_emergency}"
 set_domain_reset_file wdt_expired "${wdt_expired}"
+
+publish_primary_reset_cause || exit 1
+# Invariant: exactly one primary flag is 1 (pwr_cycle | soft_reboot |
+# watchdog | unknown).
 
 if [ "${CLEAR_SCU_RESET_LOG}" != "0" ]; then
 	clear_scu_reset_logs
