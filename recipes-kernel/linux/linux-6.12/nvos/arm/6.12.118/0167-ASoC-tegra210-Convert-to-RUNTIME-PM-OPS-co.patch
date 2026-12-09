@@ -317,7 +317,7 @@ index 410259d98dfb30..95d69a7e027f54 100644
 +static int tegra210_mixer_runtime_resume(struct device *dev)
  {
  	struct tegra210_mixer *mixer = dev_get_drvdata(dev);
-	int err;
+ 	int err;
 @@ -666,17 +666,16 @@ static void tegra210_mixer_platform_remove(struct platform_device *pdev)
  }
  
