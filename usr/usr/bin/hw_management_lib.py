@@ -71,7 +71,7 @@ def to_int(value: Any, default: int = 0) -> int:
 def str2bool(val):
     """
     @summary:
-        Convert input val value (y/n, true/false, (nonzero)/0, y/n) to bool
+        Convert input val value (y/n, true/false, on/off, (nonzero)/0, y/n) to bool
     @param val: input value.
     @return: True / False / None
     """
@@ -82,9 +82,9 @@ def str2bool(val):
     if isinstance(val, int):
         return bool(val)
     try:
-        if val.lower() in ("yes", "true", "t", "y", "1"):
+        if val.lower() in ("yes", "true", "t", "y", "on", "1"):
             return True
-        if val.lower() in ("no", "false", "f", "n", "0"):
+        if val.lower() in ("no", "false", "f", "n", "off", "0"):
             return False
     except AttributeError:
         return None
@@ -275,6 +275,14 @@ class _MsgState:
     seen_count: int = 0  # total times error was seen
 
 
+@dataclass
+class _RepeatState:
+    """State of the rsyslog like "RepeatedMsgReduction" for one destination (file or syslog)."""
+    level: int = 0
+    msg: Optional[str] = None  # last emitted message
+    count: int = 0  # how many times it was repeated and suppressed
+
+
 class HW_Mgmt_Logger:
     """
     Hardware Management Logger - provides robust logging to files and syslog.
@@ -388,7 +396,8 @@ class HW_Mgmt_Logger:
          LOG_REDACTED),
     )
 
-    def __init__(self, ident=None, log_file=None, log_level=INFO, syslog_level=CRITICAL, log_repeat=LOG_REPEAT_UNLIMITED, syslog_repeat=LOG_REPEAT_UNLIMITED):
+    def __init__(self, ident=None, log_file=None, log_level=INFO, syslog_level=CRITICAL, log_repeat=LOG_REPEAT_UNLIMITED, syslog_repeat=LOG_REPEAT_UNLIMITED,
+                 repeated_msg_reduction=False):
         """
         Initialize the Hardware Management Logger.
 
@@ -398,6 +407,9 @@ class HW_Mgmt_Logger:
         @param syslog_level: Minimum level for syslog logging, or None/0 to disable syslog
         @param log_repeat: Default max repeat count for file messages
         @param syslog_repeat: Default max repeat count for syslog messages
+        @param repeated_msg_reduction: Same as rsyslog "RepeatedMsgReduction" (applies to both the
+               log file and syslog). If True, a message identical to the previous one is not written.
+               When a different message arrives, "message repeated N times: [ msg]" is written first.
         """
         # Configure global logging only once (thread-safe)
         if not logging.getLogger().handlers:
@@ -430,6 +442,11 @@ class HW_Mgmt_Logger:
         self.log_hash: Dict[Hashable, _MsgState] = {}    # hash array of the messages which was logged to log
         self._lock = threading.Lock()  # Thread safety for all logger operations
         self.log_hash_max_size = self.MAX_MSG_HASH_SIZE
+
+        # rsyslog like "RepeatedMsgReduction": one switch, separate state per destination
+        self.repeated_msg_reduction = bool(str2bool(repeated_msg_reduction))
+        self._syslog_repeat_state = _RepeatState()
+        self._log_repeat_state = _RepeatState()
 
         self._set_param(ident, log_file, log_level, syslog_level)
         for level in ("debug", "info", "notice", "warn", "warning", "error", "critical"):
@@ -569,6 +586,72 @@ class HW_Mgmt_Logger:
         """
         if isinstance(syslog_repeat, int) and syslog_repeat >= 0:
             self.syslog_repeat = syslog_repeat
+
+    def set_repeated_msg_reduction(self, value):
+        """
+        @summary:
+            Enable/disable rsyslog like "RepeatedMsgReduction" for both log file and syslog.
+            When disabled, a pending "message repeated N times: [ msg]" is written first.
+        @param value: True/False (also 0/1 or "on"/"off")
+        """
+        value = bool(str2bool(value))
+        if not value:
+            self._flush_repeated()
+        self.repeated_msg_reduction = value
+
+    @staticmethod
+    def _repeated_text(state):
+        """
+        @summary:
+            Summary line for suppressed messages, in rsyslog format:
+            "message repeated N times: [ <original message>]"
+        """
+        return "message repeated {} times: [ {}]".format(state.count, state.msg)
+
+    def _reduce_repeated(self, state, level, msg):
+        """
+        @summary:
+            Apply "RepeatedMsgReduction" to a message which is going to be written.
+        @param state: _RepeatState of the destination
+        @param level: message level
+        @param msg: message text
+        @return: list of (level, msg) to write. Empty list if the message is suppressed.
+        """
+        with self._lock:
+            if not self.repeated_msg_reduction:
+                return [(level, msg)]
+            if state.msg is not None and state.level == level and state.msg == msg:
+                state.count += 1
+                return []
+            out = []
+            if state.count:
+                out.append((state.level, self._repeated_text(state)))
+            state.level = level
+            state.msg = msg
+            state.count = 0
+            out.append((level, msg))
+            return out
+
+    def _flush_repeated(self):
+        """
+        @summary:
+            Write pending "message repeated N times: [ msg]" for file and syslog and reset the state.
+        """
+        pending = []
+        with self._lock:
+            for state, is_syslog in ((self._log_repeat_state, False), (self._syslog_repeat_state, True)):
+                if state.count:
+                    pending.append((is_syslog, state.level, self._repeated_text(state)))
+                state.msg = None
+                state.count = 0
+        for is_syslog, level, msg in pending:
+            try:
+                if is_syslog:
+                    self.syslog_log(level, msg)
+                else:
+                    self.logger.log(level, msg)
+            except (IOError, OSError, ValueError):
+                pass
 
     def set_log_hash_max_size(self, log_hash_max_size):
         """
@@ -752,6 +835,9 @@ class HW_Mgmt_Logger:
         @summary:
             Cleanup and stop logger
         """
+        # Write pending "message repeated N times: [ msg]" before the destinations are closed
+        self._flush_repeated()
+
         # Clean up only this logger's handlers (don't shutdown all logging)
         self.suspend()
 
@@ -788,6 +874,9 @@ class HW_Mgmt_Logger:
                    - When a repeated message is detected, it will be shown only "repeat" times.
                    - When the condition clears, a final message with a "clear" marker is logged.
                    This helps reduce log clutter from frequent, identical messages.
+                4. If "repeated_msg_reduction" is enabled (rsyslog "RepeatedMsgReduction"), a message
+                   identical to the previously written one is suppressed, and "message repeated N times: [ msg]"
+                   is written when a different message arrives. File and syslog are tracked separately.
         @param level: log level (DEBUG, INFO, NOTICE, WARNING, ERROR, CRITICAL)
         @param msg: message text
         @param id: unique identifier for the message, used to group and collapse repeats
@@ -848,9 +937,11 @@ class HW_Mgmt_Logger:
         # Perform actual logging operations (thread-safe)
         try:
             if log_emit:
-                self.logger.log(level, log_msg)
+                for out_level, out_msg in self._reduce_repeated(self._log_repeat_state, level, log_msg):
+                    self.logger.log(out_level, out_msg)
             if syslog_emit:
-                self.syslog_log(level, syslog_msg)
+                for out_level, out_msg in self._reduce_repeated(self._syslog_repeat_state, level, syslog_msg):
+                    self.syslog_log(out_level, out_msg)
         except (IOError, OSError, ValueError) as e:
             # Use the appropriate message for error reporting
             error_msg = log_msg if log_msg else syslog_msg
