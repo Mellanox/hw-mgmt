@@ -460,8 +460,13 @@ SHIM
         done
         check_file_value "$LR_OUT/raw_wdt_last_restart" "$lr_val" \
             "last_restart=$lr_val: raw_wdt_last_restart"
-        check_file_value "$LR_OUT/reset_soft_reboot" "1" \
-            "last_restart=$lr_val: primary reset_soft_reboot unchanged"
+        # Primary: only "watchdog" moves the 1 from soft_reboot to watchdog.
+        lr_wd=0
+        [[ "$lr_val" == "watchdog" ]] && lr_wd=1
+        check_file_value "$LR_OUT/reset_watchdog" "$lr_wd" \
+            "last_restart=$lr_val: primary reset_watchdog=$lr_wd"
+        check_file_value "$LR_OUT/reset_soft_reboot" "$((1 - lr_wd))" \
+            "last_restart=$lr_val: primary reset_soft_reboot=$((1 - lr_wd))"
     done
 
     # Attribute missing (no aspeed,restart-reason-tag): flags 0, no raw file.
