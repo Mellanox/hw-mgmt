@@ -1622,6 +1622,8 @@ Kernel-6.12
 |0841-pinctrl-mediatek-Add-gpio-range-record.patch               | e656877f3f96     | Downstream accepted                      |            | DGX Spark; pinctrl gpio-range                 |
 |0842-pinctrl-mediatek-Add-ACPI-support.patch                    | db856f1c9ba4     | Downstream accepted                      |            | DGX Spark; pinctrl ACPI support               |
 |0843-pinctrl-mediatek-Add-MT8901-pinctrl-driver.patch           | 3070bbf5dcb4     | Downstream accepted                      |            | DGX Spark; MT8901 pinctrl driver              |
+|0844-i2c-mt65xx-Add-NVDA0200-ACPI-support.patch                 |                  | Downstream accepted                      |            | T254 N1x; NVDA0200 ACPI I2C                   |
+|0845-spi-mt65xx-Add-NVDA0210-ACPI-support.patch                 |                  | Downstream accepted                      |            | T254 N1x; NVDA0210 ACPI SPI                   |
 |8000-mlxsw-Use-weak-reverse-dependencies-for-firmware-fla.patch  |                    | Downstream accepted                      |            | Disable FW update                              |
 |8001-platform-mlx-platform-Downstream-Add-SPI-path-for-ra.patch  |                    | Rejected                                 |            | Add SPI                                        |
 |8002-mlxsw-i2c-SONIC-ISSU-Prevent-transaction-execution-f.patch  |                    | Downstream accepted                      |            | Sonic/ISSU                                     |

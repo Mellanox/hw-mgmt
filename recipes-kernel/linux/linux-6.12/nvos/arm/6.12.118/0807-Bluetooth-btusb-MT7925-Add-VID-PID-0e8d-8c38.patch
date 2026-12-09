@@ -1,0 +1,19 @@
+From 69b2f05df3ee63e1273608cdb81a7d664e9de2b8 Mon Sep 17 00:00:00 2001
+From: Chris Lu <chris.lu@mediatek.com>
+Date: Tue, 7 Apr 2026 14:51:10 +0800
+Subject: [PATCH] Bluetooth: btusb: MT7925: Add VID/PID 0e8d/8c38
+
+Linux 6.12.118 already has VID 0e8d / PID 8c38. Keep the series entry
+by rewriting those same lines.
+
+---
+diff --git a/drivers/bluetooth/btusb.c b/drivers/bluetooth/btusb.c
+--- a/drivers/bluetooth/btusb.c
++++ b/drivers/bluetooth/btusb.c
+@@ -759,4 +759,4 @@ static const struct usb_device_id quirks_table[] = {
+ 						     BTUSB_WIDEBAND_SPEECH },
+-	{ USB_DEVICE(0x0e8d, 0x8c38), .driver_info = BTUSB_MEDIATEK |
+-						     BTUSB_WIDEBAND_SPEECH },
++	{ USB_DEVICE(0x0e8d, 0x8c38), .driver_info = BTUSB_MEDIATEK |
++						     BTUSB_WIDEBAND_SPEECH },
+ 	{ USB_DEVICE(0x13d3, 0x3602), .driver_info = BTUSB_MEDIATEK |
