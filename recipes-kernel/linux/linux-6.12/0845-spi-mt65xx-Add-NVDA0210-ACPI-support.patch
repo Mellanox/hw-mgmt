@@ -1,0 +1,157 @@
+From vadimp@nvidia.com Wed Dec 9 09:42:00 2026
+From: Vadim Pasternak <vadimp@nvidia.com>
+Date: Wed, 9 Dec 2026 09:42:00 +0200
+Subject: [PATCH] spi: mt65xx: Add NVDA0210 ACPI support
+
+NVDA0210 is the ACPI id of the MT8901 SPI controller on T254.
+The 6.12 driver matches the IPM block and requires parent-clk,
+sel-clk, and spi-clk from the clk framework, which this firmware
+does not register.
+
+On ACPI, those clocks are optional. The transfer clock is the
+clock-frequency property, or 52 MHz when the property is absent.
+Pad selection stays on the device-tree path.
+
+Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
+
+diff --git a/drivers/spi/spi-mt65xx.c b/drivers/spi/spi-mt65xx.c
+index 5532ace..c4b5e6c 100644
+--- a/drivers/spi/spi-mt65xx.c
++++ b/drivers/spi/spi-mt65xx.c
+@@ -4,6 +4,7 @@
+  * Author: Leilk Liu <leilk.liu@mediatek.com>
+  */
+ 
++#include <linux/acpi.h>
+ #include <linux/clk.h>
+ #include <linux/device.h>
+ #include <linux/err.h>
+@@ -17,6 +18,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/platform_data/spi-mt65xx.h>
+ #include <linux/pm_runtime.h>
++#include <linux/property.h>
+ #include <linux/spi/spi.h>
+ #include <linux/spi/spi-mem.h>
+ #include <linux/dma-mapping.h>
+@@ -110,6 +112,7 @@
+ 
+ #define DMA_ADDR_EXT_BITS		(36)
+ #define DMA_ADDR_DEF_BITS		(32)
++#define MTK_SPI_CLK_FREQ_DEFAULT	52000000
+ 
+ /**
+  * struct mtk_spi_compatible - device data structure
+@@ -267,6 +270,14 @@ static const struct of_device_id mtk_spi_of_match[] = {
+ };
+ MODULE_DEVICE_TABLE(of, mtk_spi_of_match);
+ 
++#ifdef CONFIG_ACPI
++static const struct acpi_device_id mtk_spi_acpi_match[] = {
++	{ "NVDA0210", (kernel_ulong_t)&mtk_ipm_compat },
++	{ }
++};
++MODULE_DEVICE_TABLE(acpi, mtk_spi_acpi_match);
++#endif
++
+ static void mtk_spi_reset(struct mtk_spi *mdata)
+ {
+ 	u32 reg_val;
+@@ -1147,6 +1158,8 @@ static int mtk_spi_probe(struct platform_device *pdev)
+ 
+ 	mdata = spi_controller_get_devdata(host);
+ 	mdata->dev_comp = device_get_match_data(dev);
++	if (!mdata->dev_comp)
++		return -ENODEV;
+ 
+ 	if (mdata->dev_comp->enhance_timing)
+ 		host->mode_bits |= SPI_CS_HIGH;
+@@ -1163,7 +1176,7 @@ static int mtk_spi_probe(struct platform_device *pdev)
+ 		init_completion(&mdata->spimem_done);
+ 	}
+ 
+-	if (mdata->dev_comp->need_pad_sel) {
++	if (mdata->dev_comp->need_pad_sel && dev->of_node) {
+ 		mdata->pad_num = of_property_count_u32_elems(dev->of_node,
+ 			"mediatek,pad-select");
+ 		if (mdata->pad_num < 0)
+@@ -1203,26 +1216,41 @@ static int mtk_spi_probe(struct platform_device *pdev)
+ 	else
+ 		dma_set_max_seg_size(dev, SZ_256K);
+ 
+-	mdata->parent_clk = devm_clk_get(dev, "parent-clk");
++	/*
++	 * ACPI firmware owns these clocks and does not register them.
++	 * A missing clock is not a probe error there; spi_clk_hz comes
++	 * from the clock-frequency property or MTK_SPI_CLK_FREQ_DEFAULT.
++	 */
++	if (has_acpi_companion(dev)) {
++		mdata->parent_clk = devm_clk_get_optional(dev, "parent-clk");
++		mdata->sel_clk = devm_clk_get_optional(dev, "sel-clk");
++		mdata->spi_clk = devm_clk_get_optional(dev, "spi-clk");
++	} else {
++		mdata->parent_clk = devm_clk_get(dev, "parent-clk");
++		mdata->sel_clk = devm_clk_get(dev, "sel-clk");
++		mdata->spi_clk = devm_clk_get(dev, "spi-clk");
++	}
+ 	if (IS_ERR(mdata->parent_clk))
+ 		return dev_err_probe(dev, PTR_ERR(mdata->parent_clk),
+ 				     "failed to get parent-clk\n");
+ 
+-	mdata->sel_clk = devm_clk_get(dev, "sel-clk");
+ 	if (IS_ERR(mdata->sel_clk))
+-		return dev_err_probe(dev, PTR_ERR(mdata->sel_clk), "failed to get sel-clk\n");
++		return dev_err_probe(dev, PTR_ERR(mdata->sel_clk),
++				     "failed to get sel-clk\n");
+ 
+-	mdata->spi_clk = devm_clk_get(dev, "spi-clk");
+ 	if (IS_ERR(mdata->spi_clk))
+-		return dev_err_probe(dev, PTR_ERR(mdata->spi_clk), "failed to get spi-clk\n");
++		return dev_err_probe(dev, PTR_ERR(mdata->spi_clk),
++				     "failed to get spi-clk\n");
+ 
+ 	mdata->spi_hclk = devm_clk_get_optional(dev, "hclk");
+ 	if (IS_ERR(mdata->spi_hclk))
+ 		return dev_err_probe(dev, PTR_ERR(mdata->spi_hclk), "failed to get hclk\n");
+ 
+-	ret = clk_set_parent(mdata->sel_clk, mdata->parent_clk);
+-	if (ret < 0)
+-		return dev_err_probe(dev, ret, "failed to clk_set_parent\n");
++	if (mdata->sel_clk && mdata->parent_clk) {
++		ret = clk_set_parent(mdata->sel_clk, mdata->parent_clk);
++		if (ret < 0)
++			return dev_err_probe(dev, ret, "failed to clk_set_parent\n");
++	}
+ 
+ 	ret = clk_prepare_enable(mdata->spi_hclk);
+ 	if (ret < 0)
+@@ -1234,7 +1262,11 @@ static int mtk_spi_probe(struct platform_device *pdev)
+ 		return dev_err_probe(dev, ret, "failed to enable spi_clk\n");
+ 	}
+ 
+-	mdata->spi_clk_hz = clk_get_rate(mdata->spi_clk);
++	if (mdata->spi_clk)
++		mdata->spi_clk_hz = clk_get_rate(mdata->spi_clk);
++	else if (device_property_read_u32(dev, "clock-frequency",
++					  &mdata->spi_clk_hz))
++		mdata->spi_clk_hz = MTK_SPI_CLK_FREQ_DEFAULT;
+ 
+ 	if (mdata->dev_comp->no_need_unprepare) {
+ 		clk_disable(mdata->spi_clk);
+@@ -1244,7 +1276,7 @@ static int mtk_spi_probe(struct platform_device *pdev)
+ 		clk_disable_unprepare(mdata->spi_hclk);
+ 	}
+ 
+-	if (mdata->dev_comp->need_pad_sel) {
++	if (mdata->dev_comp->need_pad_sel && dev->of_node) {
+ 		if (mdata->pad_num != host->num_chipselect)
+ 			return dev_err_probe(dev, -EINVAL,
+ 				"pad_num does not match num_chipselect(%d != %d)\n",
+@@ -1430,6 +1462,7 @@ static struct platform_driver mtk_spi_driver = {
+ 		.name = "mtk-spi",
+ 		.pm	= &mtk_spi_pm,
+ 		.of_match_table = mtk_spi_of_match,
++		.acpi_match_table = ACPI_PTR(mtk_spi_acpi_match),
+ 	},
+ 	.probe = mtk_spi_probe,
+ 	.remove_new = mtk_spi_remove,
