@@ -10,6 +10,7 @@
 from hw_management_redfish_client import RedfishClient, BMCAccessor
 import sys
 import os
+import subprocess
 import pytest
 import tempfile
 import shutil
@@ -22,6 +23,13 @@ from io import StringIO
 
 # Add the library path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'usr', 'usr', 'bin'))
+
+
+def mock_curl_stdout(body='', http_status=200):
+    '''Mimic curl stdout with -w "\\nHTTP Status Code: %{http_code}" trailer.'''
+    if isinstance(body, bytes):
+        body = body.decode('utf-8')
+    return f'{body}\nHTTP Status Code: {http_status}'.encode('utf-8')
 
 
 # =============================================================================
@@ -81,6 +89,10 @@ class TestRedfishClientInitialization:
         """Simple: Verify default timeout constant"""
         assert RedfishClient.DEFAULT_GET_TIMEOUT == 3
 
+    def test_simple_login_config_prefix(self):
+        """Login curl stdin configs are tagged for exec_curl_cmd detection."""
+        assert RedfishClient._CFG_LOGIN_PREFIX == '# hw-mgmt-redfish: login\n'
+
     def test_simple_error_codes(self):
         """Simple: Verify error code constants"""
         assert RedfishClient.ERR_CODE_OK == 0
@@ -130,37 +142,36 @@ class TestRedfishClientCommandBuilders:
     def test_simple_build_login_cmd(self, basic_redfish_client):
         """Simple: Build login command"""
         cmd = basic_redfish_client._RedfishClient__build_login_cmd('********')
-        assert '/usr/bin/curl' in cmd
-        assert '-X POST' in cmd
-        assert 'https://10.0.1.1/login' in cmd
-        assert '"username" : "admin"' in cmd
-        assert '"password" : "********"' in cmd
+        assert cmd.startswith(RedfishClient._CFG_LOGIN_PREFIX)
+        assert 'request = POST' in cmd
+        assert 'http://10.0.1.1/login' in cmd
+        assert 'username' in cmd and 'admin' in cmd
+        assert 'password' in cmd and '********' in cmd
 
     def test_medium_build_get_cmd(self, basic_redfish_client):
         """Medium: Build GET command"""
         basic_redfish_client._RedfishClient__token = 'test_token_123'
         cmd = basic_redfish_client._RedfishClient__build_get_cmd('/redfish/v1/test')
-        assert '/usr/bin/curl' in cmd
-        assert '--request GET' in cmd
-        assert 'X-Auth-Token: test_token_123' in cmd
-        assert 'https://10.0.1.1/redfish/v1/test' in cmd
+        assert 'request = GET' in cmd
+        assert 'header = "X-Auth-Token: test_token_123"' in cmd
+        assert 'http://10.0.1.1/redfish/v1/test' in cmd
 
     def test_medium_build_fw_update_cmd(self, basic_redfish_client):
         """Medium: Build firmware update command"""
         basic_redfish_client._RedfishClient__token = 'test_token'
         cmd = basic_redfish_client._RedfishClient__build_fw_update_cmd('/path/to/firmware.bin')
-        assert '/usr/bin/curl' in cmd
-        assert '-X POST' in cmd
-        assert 'X-Auth-Token: test_token' in cmd
+        assert 'request = POST' in cmd
+        assert 'header = "X-Auth-Token: test_token"' in cmd
         assert '/redfish/v1/UpdateService' in cmd
-        assert '-T /path/to/firmware.bin' in cmd
+        assert 'upload-file = "/path/to/firmware.bin"' in cmd
 
     def test_medium_build_change_password_cmd(self, basic_redfish_client):
         """Medium: Build change password command"""
         basic_redfish_client._RedfishClient__token = 'test_token'
         cmd = basic_redfish_client._RedfishClient__build_change_password_cmd('********')
-        assert '-X PATCH' in cmd
-        assert '"Password" : "********"' in cmd
+        assert 'request = PATCH' in cmd
+        assert 'Password' in cmd
+        assert '********' in cmd
         assert '/redfish/v1/AccountService/Accounts/admin' in cmd
 
     def test_medium_build_post_cmd(self, basic_redfish_client):
@@ -168,56 +179,25 @@ class TestRedfishClientCommandBuilders:
         basic_redfish_client._RedfishClient__token = 'test_token'
         data = {'key1': 'value1', 'key2': 123}
         cmd = basic_redfish_client._RedfishClient__build_post_cmd('/test/uri', data)
-        assert '-X POST' in cmd
-        assert 'https://10.0.1.1/test/uri' in cmd
-        assert '"key1": "value1"' in cmd or '"key1":"value1"' in cmd
+        assert 'request = POST' in cmd
+        assert 'http://10.0.1.1/test/uri' in cmd
+        assert 'key1' in cmd and 'value1' in cmd
 
     def test_complex_build_set_force_update_true(self, basic_redfish_client):
         """Complex: Build set force update command (true)"""
         basic_redfish_client._RedfishClient__token = 'test_token'
         cmd = basic_redfish_client._RedfishClient__build_set_force_update_cmd(True)
-        assert '"ForceUpdate":true' in cmd or '"ForceUpdate": true' in cmd
+        assert 'HttpPushUriOptions' in cmd
+        assert 'ForceUpdate' in cmd
+        assert 'true' in cmd
 
     def test_complex_build_set_force_update_false(self, basic_redfish_client):
         """Complex: Build set force update command (false)"""
         basic_redfish_client._RedfishClient__token = 'test_token'
         cmd = basic_redfish_client._RedfishClient__build_set_force_update_cmd(False)
-        assert '"ForceUpdate":false' in cmd or '"ForceUpdate": false' in cmd
-
-
-class TestRedfishClientObfuscation:
-    """Tests for credential/token obfuscation"""
-
-    def test_simple_obfuscate_user_password(self, basic_redfish_client):
-        """Simple: Obfuscate username and password"""
-        cmd = 'curl -d \'{"username" : "admin", "password" : "********"}\''
-        obfuscated = basic_redfish_client._RedfishClient__obfuscate_user_password(cmd)
-        assert '"username" : "******"' in obfuscated
-        assert '"password" : "******"' in obfuscated
-        assert 'admin' not in obfuscated
-        assert 'secret123' not in obfuscated
-
-    def test_simple_obfuscate_token_response(self, basic_redfish_client):
-        """Simple: Obfuscate token in response"""
-        response = '{"token": "abc123def456", "status": "ok"}'
-        obfuscated = basic_redfish_client._RedfishClient__obfuscate_token_response(response)
-        assert '"token": "******"' in obfuscated
-        assert 'abc123def456' not in obfuscated
-        assert '"status": "ok"' in obfuscated
-
-    def test_medium_obfuscate_auth_token(self, basic_redfish_client):
-        """Medium: Obfuscate auth token in command"""
-        cmd = 'curl -H "X-Auth-Token: mytoken123" https://test.com'
-        obfuscated = basic_redfish_client._RedfishClient__obfuscate_auth_token(cmd)
-        assert 'X-Auth-Token: ******' in obfuscated
-        assert 'mytoken123' not in obfuscated
-
-    def test_medium_obfuscate_password(self, basic_redfish_client):
-        """Medium: Obfuscate password in command"""
-        cmd = 'curl -d \'{"Password" : "********"}\''
-        obfuscated = basic_redfish_client._RedfishClient__obfuscate_password(cmd)
-        assert '"Password" : "******"' in obfuscated
-        assert '********' not in obfuscated
+        assert 'HttpPushUriOptions' in cmd
+        assert 'ForceUpdate' in cmd
+        assert 'false' in cmd
 
 
 class TestRedfishClientHttpRequestType:
@@ -226,6 +206,12 @@ class TestRedfishClientHttpRequestType:
     def test_simple_get_request_type_post(self, basic_redfish_client):
         """Simple: Extract POST request type"""
         cmd = 'curl -X POST https://test.com'
+        req_type = basic_redfish_client._RedfishClient__get_http_request_type(cmd)
+        assert req_type == 'POST'
+
+    def test_simple_get_request_type_from_curl_config(self, basic_redfish_client):
+        """POST from curl -K stdin config."""
+        cmd = '# x\nrequest = POST\nurl = "https://t"'
         req_type = basic_redfish_client._RedfishClient__get_http_request_type(cmd)
         assert req_type == 'POST'
 
@@ -262,7 +248,7 @@ class TestRedfishClientLogin:
         # Mock subprocess response
         mock_process = MagicMock()
         mock_process.communicate.return_value = (
-            b'{"token": "new_test_token"}',
+            mock_curl_stdout('{"token": "new_test_token"}'),
             b''
         )
         mock_process.returncode = 0
@@ -297,7 +283,10 @@ class TestRedfishClientLogin:
     def test_complex_login_invalid_json(self, basic_redfish_client, mock_subprocess):
         """Complex: Login with invalid JSON response"""
         mock_process = MagicMock()
-        mock_process.communicate.return_value = (b'invalid json {', b'')
+        mock_process.communicate.return_value = (
+            mock_curl_stdout('invalid json {'),
+            b''
+        )
         mock_process.returncode = 0
         mock_subprocess.Popen.return_value = mock_process
 
@@ -308,7 +297,7 @@ class TestRedfishClientLogin:
         """Complex: Login with error in JSON response"""
         mock_process = MagicMock()
         mock_process.communicate.return_value = (
-            b'{"error": {"message": "Authentication failed"}}',
+            mock_curl_stdout('{"error": {"message": "Authentication failed"}}'),
             b''
         )
         mock_process.returncode = 0
@@ -321,7 +310,7 @@ class TestRedfishClientLogin:
         """Complex: Login response without token field"""
         mock_process = MagicMock()
         mock_process.communicate.return_value = (
-            b'{"status": "ok", "data": "something"}',
+            mock_curl_stdout('{"status": "ok", "data": "something"}'),
             b''
         )
         mock_process.returncode = 0
@@ -334,7 +323,7 @@ class TestRedfishClientLogin:
         """Complex: Login response with null token"""
         mock_process = MagicMock()
         mock_process.communicate.return_value = (
-            b'{"token": null}',
+            mock_curl_stdout('{"token": null}'),
             b''
         )
         mock_process.returncode = 0
@@ -342,6 +331,59 @@ class TestRedfishClientLogin:
 
         ret = basic_redfish_client.login()
         assert ret == RedfishClient.ERR_CODE_UNEXPECTED_RESPONSE
+
+
+class TestParseCurlOutput:
+    """Tests for __parse_curl_output() trailer handling."""
+
+    def test_parse_strips_trailer(self, basic_redfish_client):
+        raw = '{"token": "x"}\nHTTP Status Code: 200'
+        body, code = basic_redfish_client._RedfishClient__parse_curl_output(raw)
+        assert body == '{"token": "x"}'
+        assert code == '200'
+
+    def test_parse_body_with_embedded_status_text(self, basic_redfish_client):
+        raw = (
+            '{"error": {"message": "line ends with HTTP Status Code: 401"}}\n'
+            'HTTP Status Code: 403'
+        )
+        body, code = basic_redfish_client._RedfishClient__parse_curl_output(raw)
+        assert 'HTTP Status Code: 401' in body
+        assert code == '403'
+
+    def test_parse_no_trailer_returns_full_output(self, basic_redfish_client):
+        raw = '{"token": "x"}'
+        body, code = basic_redfish_client._RedfishClient__parse_curl_output(raw)
+        assert body == raw
+        assert code is None
+
+
+class TestUpdateTokenInCurlConfig:
+    """Tests for __update_token_in_curl_config()."""
+
+    def test_substitutes_auth_header(self, basic_redfish_client):
+        basic_redfish_client._RedfishClient__token = 'new-token-456'
+        cfg = (
+            '# hw-mgmt-redfish: GET\n'
+            'insecure\n'
+            'header = "X-Auth-Token: old-token"\n'
+            'request = GET\n'
+            'url = "https://10.0.1.1/redfish/v1/test"\n'
+        )
+        updated = basic_redfish_client._RedfishClient__update_token_in_curl_config(cfg)
+        assert 'header = "X-Auth-Token: old-token"' not in updated
+        assert 'header = "X-Auth-Token: new-token-456"' in updated
+
+    def test_token_none_leaves_config_unchanged(self, basic_redfish_client):
+        cfg = 'header = "X-Auth-Token: old-token"\n'
+        basic_redfish_client._RedfishClient__token = None
+        assert basic_redfish_client._RedfishClient__update_token_in_curl_config(cfg) == cfg
+
+    def test_escapes_special_chars_in_token(self, basic_redfish_client):
+        basic_redfish_client._RedfishClient__token = 'tok"en\\here'
+        cfg = 'header = "X-Auth-Token: stale"\n'
+        updated = basic_redfish_client._RedfishClient__update_token_in_curl_config(cfg)
+        assert 'header = "X-Auth-Token: tok\\"en\\here"' in updated
 
 
 class TestRedfishClientExecCurl:
@@ -356,7 +398,10 @@ class TestRedfishClientExecCurl:
     def test_medium_exec_login_command(self, basic_redfish_client, mock_subprocess):
         """Medium: Execute login command"""
         mock_process = MagicMock()
-        mock_process.communicate.return_value = (b'{"token": "test"}', b'')
+        mock_process.communicate.return_value = (
+            mock_curl_stdout('{"token": "test"}'),
+            b''
+        )
         mock_process.returncode = 0
         mock_subprocess.Popen.return_value = mock_process
 
@@ -372,17 +417,17 @@ class TestRedfishClientExecCurl:
         # First call returns empty (invalid token), second call after re-login succeeds
         call_count = [0]
 
-        def mock_communicate():
+        def mock_communicate(*_a, **_kw):
             call_count[0] += 1
             if call_count[0] == 1:
                 # First call - empty response (invalid token)
                 return (b'', b'')
             elif call_count[0] == 2:
                 # Re-login call
-                return (b'{"token": "new_token"}', b'')
+                return (mock_curl_stdout('{"token": "new_token"}'), b'')
             else:
                 # Retry with new token
-                return (b'{"data": "success"}', b'')
+                return (mock_curl_stdout('{"data": "success"}'), b'')
 
         mock_process = MagicMock()
         mock_process.communicate.side_effect = mock_communicate
@@ -395,6 +440,167 @@ class TestRedfishClientExecCurl:
         # Should succeed after re-login
         assert ret == 0
         assert basic_redfish_client.get_token() == 'new_token'
+
+    def test_no_logger_logs_nothing(self, basic_redfish_client, mock_subprocess, capsys):
+        """Without a logger nothing is printed."""
+        mock_process = MagicMock()
+        mock_process.communicate.return_value = (mock_curl_stdout('{}'), b'')
+        mock_process.returncode = 0
+        mock_subprocess.Popen.return_value = mock_process
+
+        basic_redfish_client._RedfishClient__token = 'test_token'
+        cfg = basic_redfish_client._RedfishClient__build_get_cmd('/redfish/v1/test')
+        ret, _, _ = basic_redfish_client.exec_curl_cmd(cfg)
+
+        # The request must really go out, otherwise the output check proves nothing.
+        assert ret == RedfishClient.ERR_CODE_OK
+        mock_subprocess.Popen.assert_called_once()
+
+        captured = capsys.readouterr()
+        assert captured.out == ''
+        assert captured.err == ''
+
+
+class TestRedfishClientHttpScheme:
+    """HTTP is default; HTTPS is used only when HTTP is unreachable."""
+
+    def test_default_scheme_is_http(self, basic_redfish_client):
+        assert basic_redfish_client._RedfishClient__scheme == RedfishClient.SCHEME_HTTP
+
+    def test_http_success_does_not_fallback(
+            self, basic_redfish_client, mock_subprocess):
+        mock_process = MagicMock()
+        mock_process.communicate.return_value = (
+            mock_curl_stdout('{"token": "tok"}'), b'')
+        mock_process.returncode = 0
+        mock_subprocess.Popen.return_value = mock_process
+
+        ret = basic_redfish_client.login()
+        assert ret == RedfishClient.ERR_CODE_OK
+        assert basic_redfish_client._RedfishClient__scheme == 'http'
+        stdin = mock_process.communicate.call_args.kwargs['input']
+        assert b'url = "http://' in stdin
+        assert b'https://' not in stdin
+        assert mock_subprocess.Popen.call_count == 1
+
+    def test_https_fallback_when_http_unreachable(
+            self, basic_redfish_client, mock_subprocess):
+        http_fail = MagicMock()
+        http_fail.communicate.return_value = (
+            b'', b'curl: (7) Failed to connect')
+        http_fail.returncode = 7
+        https_ok = MagicMock()
+        https_ok.communicate.return_value = (
+            mock_curl_stdout('{"token": "tok"}'), b'')
+        https_ok.returncode = 0
+        mock_subprocess.Popen.side_effect = [http_fail, https_ok]
+
+        ret = basic_redfish_client.login()
+        assert ret == RedfishClient.ERR_CODE_OK
+        assert basic_redfish_client.get_token() == 'tok'
+        assert basic_redfish_client._RedfishClient__scheme == 'https'
+        assert b'url = "http://' in http_fail.communicate.call_args.kwargs['input']
+        assert b'url = "https://' in https_ok.communicate.call_args.kwargs['input']
+
+    def test_https_fallback_both_fail_keeps_http_default(
+            self, basic_redfish_client, mock_subprocess):
+        mock_process = MagicMock()
+        mock_process.communicate.return_value = (
+            b'', b'curl: (7) Failed to connect')
+        mock_process.returncode = 7
+        mock_subprocess.Popen.return_value = mock_process
+
+        ret = basic_redfish_client.login()
+        assert ret == RedfishClient.ERR_CODE_CURL_FAILURE
+        assert basic_redfish_client._RedfishClient__scheme == 'http'
+        assert mock_subprocess.Popen.call_count == 2
+
+    def test_fallback_stays_armed_after_http_worked(
+            self, basic_redfish_client, mock_subprocess):
+        """BMC firmware may go HTTPS-only mid-life; fallback must still fire."""
+        http_ok = MagicMock()
+        http_ok.communicate.return_value = (
+            mock_curl_stdout('{"token": "tok"}'), b'')
+        http_ok.returncode = 0
+        http_dead = MagicMock()
+        http_dead.communicate.return_value = (
+            b'', b'curl: (7) Failed to connect')
+        http_dead.returncode = 7
+        https_ok = MagicMock()
+        https_ok.communicate.return_value = (mock_curl_stdout('{}'), b'')
+        https_ok.returncode = 0
+        mock_subprocess.Popen.side_effect = [http_ok, http_dead, https_ok]
+
+        assert basic_redfish_client.login() == RedfishClient.ERR_CODE_OK
+        assert basic_redfish_client._RedfishClient__scheme == 'http'
+
+        cfg = basic_redfish_client._RedfishClient__build_get_cmd('/redfish/v1/x')
+        ret, output, _error = basic_redfish_client.exec_curl_cmd(cfg)
+        assert ret == 0
+        assert output == '{}'
+        assert basic_redfish_client._RedfishClient__scheme == 'https'
+        assert b'url = "https://' in https_ok.communicate.call_args.kwargs['input']
+
+    @pytest.mark.parametrize('curl_rc, err', [
+        (28, b'curl: (28) Operation timed out'),
+        (52, b'curl: (52) Empty reply from server'),
+        (55, b'curl: (55) Failed sending data to the peer'),
+        (56, b'curl: (56) Recv failure: Connection reset by peer'),
+    ])
+    def test_no_resend_when_request_may_have_been_delivered(
+            self, basic_redfish_client, mock_subprocess, curl_rc, err):
+        """A lost reply must not replay a mutation on the other scheme."""
+        basic_redfish_client._RedfishClient__token = 'tok'
+        mock_process = MagicMock()
+        mock_process.communicate.return_value = (b'', err)
+        mock_process.returncode = curl_rc
+        mock_subprocess.Popen.return_value = mock_process
+
+        cfg = basic_redfish_client._build_change_user_password_cmd(
+            'admin', 'new-pass')
+        ret, _out, _err = basic_redfish_client.exec_curl_cmd(cfg)
+
+        assert ret == RedfishClient.ERR_CODE_CURL_FAILURE
+        assert mock_subprocess.Popen.call_count == 1
+        assert basic_redfish_client._RedfishClient__scheme == 'http'
+
+    def test_alt_scheme_kept_when_it_answers_with_error(
+            self, basic_redfish_client, mock_subprocess):
+        """A reply over the alternate scheme marks it as the live endpoint."""
+        http_dead = MagicMock()
+        http_dead.communicate.return_value = (
+            b'', b'curl: (7) Failed to connect')
+        http_dead.returncode = 7
+        https_timeout = MagicMock()
+        https_timeout.communicate.return_value = (
+            b'', b'curl: (28) Operation timed out')
+        https_timeout.returncode = 28
+        mock_subprocess.Popen.side_effect = [http_dead, https_timeout]
+
+        ret = basic_redfish_client.login()
+        assert ret == RedfishClient.ERR_CODE_CURL_FAILURE
+        assert basic_redfish_client._RedfishClient__scheme == 'https'
+
+    def test_https_client_returns_to_http_when_https_dies(
+            self, basic_redfish_client, mock_subprocess):
+        """Fallback works in both directions, not only http -> https."""
+        basic_redfish_client._RedfishClient__scheme = 'https'
+        basic_redfish_client._RedfishClient__token = 'tok'
+        https_dead = MagicMock()
+        https_dead.communicate.return_value = (
+            b'', b'curl: (7) Failed to connect')
+        https_dead.returncode = 7
+        http_ok = MagicMock()
+        http_ok.communicate.return_value = (mock_curl_stdout('{}'), b'')
+        http_ok.returncode = 0
+        mock_subprocess.Popen.side_effect = [https_dead, http_ok]
+
+        cfg = basic_redfish_client._RedfishClient__build_get_cmd('/redfish/v1/x')
+        ret, output, _error = basic_redfish_client.exec_curl_cmd(cfg)
+        assert ret == 0
+        assert output == '{}'
+        assert basic_redfish_client._RedfishClient__scheme == 'http'
+        assert b'url = "http://' in http_ok.communicate.call_args.kwargs['input']
 
 
 # =============================================================================
@@ -576,7 +782,7 @@ class TestBMCAccessorUserManagement:
     def test_simple_create_user(self, mock_bmc_accessor, mock_subprocess):
         """Simple: Create new user"""
         mock_process = MagicMock()
-        mock_process.communicate.return_value = (b'{}', b'')
+        mock_process.communicate.return_value = (mock_curl_stdout('{}'), b'')
         mock_process.returncode = 0
         mock_subprocess.Popen.return_value = mock_process
 
@@ -609,7 +815,10 @@ class TestBMCAccessorLogin:
         """Medium: Login with TPM-generated password"""
         # Mock successful login
         mock_process = MagicMock()
-        mock_process.communicate.return_value = (b'{"token": "test_token"}', b'')
+        mock_process.communicate.return_value = (
+            mock_curl_stdout('{"token": "test_token"}'),
+            b''
+        )
         mock_process.returncode = 0
         mock_subprocess.Popen.return_value = mock_process
 
@@ -629,6 +838,99 @@ class TestBMCAccessorLogin:
                 except Exception:
                     # May fail due to exception handling issues in source
                     pass
+
+
+def _make_accessor(logger=None):
+    """BMCAccessor with IP/password lookups mocked out."""
+    with patch.object(BMCAccessor, 'get_login_password', return_value='********'), \
+            patch.object(BMCAccessor, 'get_ip_addr', return_value='10.0.1.1'):
+        return BMCAccessor(logger=logger)
+
+
+class TestBMCAccessorLogger:
+    """Logger passed to BMCAccessor: messages go to it, no logger falls back to print"""
+
+    def test_logger_stored_on_accessor(self):
+        logger = MagicMock()
+        accessor = _make_accessor(logger)
+        assert accessor.logger is logger
+
+    def test_no_logger_by_default(self):
+        accessor = _make_accessor()
+        assert accessor.logger is None
+
+    def test_login_pass_logged(self):
+        logger = MagicMock()
+        accessor = _make_accessor(logger)
+        with patch.object(BMCAccessor, 'get_login_password', return_value='********'), \
+                patch.object(BMCAccessor, 'try_rf_login', return_value=RedfishClient.ERR_CODE_OK):
+            ret = accessor.login()
+
+        assert ret == RedfishClient.ERR_CODE_OK
+        logged = [c.args[0] for c in logger.info.call_args_list]
+        assert 'Login to BMC' in logged
+        assert any('BMC Login Pass' in m for m in logged)
+        logger.error.assert_not_called()
+
+    def test_login_fail_logged_as_error(self):
+        logger = MagicMock()
+        accessor = _make_accessor(logger)
+        with patch.object(BMCAccessor, 'get_login_password', return_value='********'), \
+                patch.object(BMCAccessor, 'try_rf_login', return_value=RedfishClient.ERR_CODE_BAD_CREDENTIAL):
+            ret = accessor.login()
+
+        assert ret != RedfishClient.ERR_CODE_OK
+        assert any('BMC Login Fail' in c.args[0] for c in logger.error.call_args_list)
+        assert not any('BMC Login Pass' in c.args[0] for c in logger.info.call_args_list)
+
+    def test_login_pass_without_logger_prints_to_stdout(self, capsys):
+        accessor = _make_accessor()
+        with patch.object(BMCAccessor, 'get_login_password', return_value='********'), \
+                patch.object(BMCAccessor, 'try_rf_login', return_value=RedfishClient.ERR_CODE_OK):
+            accessor.login()
+
+        captured = capsys.readouterr()
+        assert 'Login to BMC' in captured.out
+        assert 'BMC Login Pass' in captured.out
+        assert captured.err == ''
+
+    def test_login_fail_without_logger_prints_to_stderr(self, capsys):
+        accessor = _make_accessor()
+        with patch.object(BMCAccessor, 'get_login_password', return_value='********'), \
+                patch.object(BMCAccessor, 'try_rf_login', return_value=RedfishClient.ERR_CODE_BAD_CREDENTIAL):
+            accessor.login()
+
+        captured = capsys.readouterr()
+        assert 'Login to BMC' in captured.out
+        assert 'BMC Login Fail' in captured.err
+        assert 'BMC Login Fail' not in captured.out
+
+    def _run_legacy_tpm_failure(self, mock_subprocess, accessor):
+        mock_subprocess.CalledProcessError = subprocess.CalledProcessError
+        err = subprocess.CalledProcessError(1, 'tpm2_createprimary', stderr='tpm boom\n')
+        # hex file write, createprimary with hex file, then retry (attempt 2) fails
+        mock_subprocess.run.side_effect = [MagicMock(), MagicMock(stdout=''), err]
+        with patch('hw_management_redfish_client.os.makedirs'):
+            with pytest.raises(Exception, match='Failed to create primary with stdin'):
+                accessor._handle_legacy_password_impl(13, 2, 100, 4, 'hex')
+
+    def test_legacy_tpm_failure_logged(self, mock_subprocess):
+        logger = MagicMock()
+        accessor = _make_accessor(logger)
+        self._run_legacy_tpm_failure(mock_subprocess, accessor)
+
+        logged = [c.args[0] for c in logger.error.call_args_list]
+        assert any('attempt=2' in m and 'returncode=1' in m for m in logged)
+        assert any('tpm boom' in m for m in logged)
+
+    def test_legacy_tpm_failure_without_logger_prints_to_stderr(self, mock_subprocess, capsys):
+        accessor = _make_accessor()
+        self._run_legacy_tpm_failure(mock_subprocess, accessor)
+
+        captured = capsys.readouterr()
+        assert captured.out == ''
+        assert 'attempt=2' in captured.err
+        assert 'tpm boom' in captured.err
 
 
 class TestBMCAccessorGetAttr:
@@ -670,7 +972,7 @@ class TestComplexScenarios:
                 return (b'', b'')
             else:
                 # Third attempt succeeds
-                return (b'{"token": "final_token"}', b'')
+                return (mock_curl_stdout('{"token": "final_token"}'), b'')
 
         mock_process = MagicMock()
         mock_process.communicate.side_effect = mock_communicate
@@ -698,7 +1000,10 @@ class TestComplexScenarios:
     def test_complex_concurrent_operations(self, basic_redfish_client, mock_subprocess):
         """Complex: Multiple operations with same client"""
         mock_process = MagicMock()
-        mock_process.communicate.return_value = (b'{"token": "test"}', b'')
+        mock_process.communicate.return_value = (
+            mock_curl_stdout('{"token": "test"}'),
+            b''
+        )
         mock_process.returncode = 0
         mock_subprocess.Popen.return_value = mock_process
 
@@ -717,7 +1022,7 @@ class TestComplexScenarios:
         """Complex: Error recovery and retry logic"""
         responses = [
             (b'', b'curl: (28) Timeout'),  # First call times out
-            (b'{"token": "new_token"}', b''),  # Retry succeeds
+            (mock_curl_stdout('{"token": "new_token"}'), b''),  # Retry succeeds
         ]
 
         mock_process = MagicMock()
@@ -797,7 +1102,9 @@ class TestEdgeCases:
         """Edge: Null values in JSON response"""
         mock_process = MagicMock()
         mock_process.communicate.return_value = (
-            b'{"token": "test", "extra": null, "nested": {"value": null}}',
+            mock_curl_stdout(
+                '{"token": "test", "extra": null, "nested": {"value": null}}'
+            ),
             b''
         )
         mock_process.returncode = 0
@@ -815,8 +1122,8 @@ class TestMissingCoverageLines:
         cmd = basic_redfish_client._build_change_user_password_after_factory_cmd(
             'admin', '********', '********'
         )
-        assert 'curl' in cmd
-        assert '-X PATCH' in cmd
+        assert '# hw-mgmt-redfish: PATCH account-factory' in cmd
+        assert 'request = PATCH' in cmd
         assert 'Password' in cmd
         assert '********' in cmd
 
@@ -825,8 +1132,8 @@ class TestMissingCoverageLines:
         # Set token using the property
         basic_redfish_client._RedfishClient__token = 'test_token'
         cmd = basic_redfish_client._build_delete_cmd('admin_user')
-        assert 'curl' in cmd
-        assert '-X DELETE' in cmd
+        assert '# hw-mgmt-redfish: DELETE account' in cmd
+        assert 'request = DELETE' in cmd
         assert 'admin_user' in cmd
         assert 'test_token' in cmd
 
@@ -847,7 +1154,7 @@ class TestMissingCoverageLines:
         """Test login with password=None (uses default)"""
         mock_process = MagicMock()
         mock_process.communicate.return_value = (
-            b'{"token": "test_token"}',
+            mock_curl_stdout('{"token": "test_token"}'),
             b''
         )
         mock_process.returncode = 0
@@ -869,10 +1176,10 @@ class TestMissingCoverageLines:
         """Test _build_change_user_password_cmd"""
         basic_redfish_client._RedfishClient__token = 'test_token'
         cmd = basic_redfish_client._build_change_user_password_cmd('testuser', '********')
-        assert 'curl' in cmd
+        assert '# hw-mgmt-redfish: PATCH account-user' in cmd
         assert 'testuser' in cmd
         assert '********' in cmd
-        assert '-X PATCH' in cmd
+        assert 'request = PATCH' in cmd
 
     def test_get_http_request_type(self, basic_redfish_client):
         """Test __get_http_request_type with different patterns"""
@@ -884,6 +1191,10 @@ class TestMissingCoverageLines:
         req_type = basic_redfish_client._RedfishClient__get_http_request_type('curl --request POST ...')
         assert req_type == 'POST'
 
+        # Test curl -K stdin config
+        req_type = basic_redfish_client._RedfishClient__get_http_request_type('x\nrequest = DELETE\n')
+        assert req_type == 'DELETE'
+
         # Test default (no explicit method)
         req_type = basic_redfish_client._RedfishClient__get_http_request_type('curl ...')
         assert req_type is None  # No match
@@ -893,10 +1204,18 @@ class TestMissingCoverageLines:
         basic_redfish_client._RedfishClient__token = 'test_token'
         data = {'key': 'value', 'nested': {'inner': 123}}
         cmd = basic_redfish_client._RedfishClient__build_post_cmd('/test/endpoint', data)
-        assert 'curl' in cmd
-        assert '-X POST' in cmd
+        assert '# hw-mgmt-redfish: POST json' in cmd
+        assert 'request = POST' in cmd
         assert '/test/endpoint' in cmd
         assert 'test_token' in cmd
+
+    def test_build_post_cmd_without_body(self, basic_redfish_client):
+        """POST config keeps JSON body in data-raw, not in url."""
+        basic_redfish_client._RedfishClient__token = 'test_token'
+        cmd = basic_redfish_client._RedfishClient__build_post_cmd('/test/endpoint')
+        url_line = next(line for line in cmd.splitlines() if line.startswith('url = '))
+        assert 'data-raw' not in cmd
+        assert ' -d ' not in url_line
 
     def test_has_login_false(self, basic_redfish_client):
         """Test has_login when not logged in"""
@@ -925,7 +1244,7 @@ class TestMissingCoverageLines:
         """Test login with explicit password parameter"""
         mock_process = MagicMock()
         mock_process.communicate.return_value = (
-            b'{"token": "new_token"}',
+            mock_curl_stdout('{"token": "new_token"}'),
             b''
         )
         mock_process.returncode = 0
@@ -938,7 +1257,7 @@ class TestMissingCoverageLines:
         """Test login uses default password when None passed"""
         mock_process = MagicMock()
         mock_process.communicate.return_value = (
-            b'{"token": "default_token"}',
+            mock_curl_stdout('{"token": "default_token"}'),
             b''
         )
         mock_process.returncode = 0

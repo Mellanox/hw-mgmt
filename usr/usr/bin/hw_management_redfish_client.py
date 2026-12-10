@@ -1,49 +1,16 @@
-########################################################################
 # SPDX-FileCopyrightText: NVIDIA CORPORATION & AFFILIATES
 # Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: GPL-2.0-only OR BSD-3-Clause
 #
-# Redistribution and use in source and binary forms, with or without
-# modification, are permitted provided that the following conditions are met:
-#
-# 1. Redistributions of source code must retain the above copyright
-#    notice, this list of conditions and the following disclaimer.
-# 2. Redistributions in binary form must reproduce the above copyright
-#    notice, this list of conditions and the following disclaimer in the
-#    documentation and/or other materials provided with the distribution.
-# 3. Neither the names of the copyright holders nor the names of its
-#    contributors may be used to endorse or promote products derived from
-#    this software without specific prior written permission.
-#
-# Alternatively, this software may be distributed under the terms of the
-# GNU General Public License ("GPL") version 2 as published by the Free
-# Software Foundation.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-# AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-# ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
-# LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
-# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
-# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
-# INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
-# CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
-# ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-# POSSIBILITY OF SUCH DAMAGE.
-#
-#
-#############################################################################
 # Nvidia
 #
 # Module contains an implementation of RedFish client which provides
 # firmware upgrade and sensor retrieval functionality
-#
-#############################################################################
 
 import subprocess
 import json
 import time
 import re
-import shlex
 import os
 import sys
 import base64
@@ -55,13 +22,34 @@ import stat
 
 
 '''
-cURL wrapper for Redfish client access
+cURL wrapper for Redfish client access (curl -K stdin; secrets off argv).
 '''
 
 
 class RedfishClient:
 
     DEFAULT_GET_TIMEOUT = 3
+    _CFG_LOGIN_PREFIX = '# hw-mgmt-redfish: login\n'
+    _CURL_HTTP_TRAILER_RE = re.compile(r'\nHTTP Status Code: (\d+)\Z')
+    # BMC is moving to HTTP-only. Start with HTTP; switch to the other scheme
+    # whenever the BMC refuses connections on the one in use.
+    SCHEME_HTTP = 'http'
+    SCHEME_HTTPS = 'https'
+    _ALT_SCHEME = {SCHEME_HTTP: SCHEME_HTTPS, SCHEME_HTTPS: SCHEME_HTTP}
+    _URL_SCHEME_RE = re.compile(r'(url = ")https?://')
+    # cURL exit codes that prove the request never reached the BMC application:
+    # proxy/host resolution, TCP connect and TLS handshake failures. Only these
+    # allow a resend on the other scheme. Codes like 28 (timeout), 52 (empty
+    # reply), 55/56 (send/recv error) can happen after the BMC already applied
+    # a POST or PATCH, so resending them could duplicate the mutation.
+    _CURL_RC_NO_CONNECTION = frozenset((
+        5,   # CURLE_COULDNT_RESOLVE_PROXY
+        6,   # CURLE_COULDNT_RESOLVE_HOST
+        7,   # CURLE_COULDNT_CONNECT
+        35,  # CURLE_SSL_CONNECT_ERROR
+        51,  # CURLE_PEER_FAILED_VERIFICATION
+        60,  # CURLE_SSL_CACERT
+    ))
 
     # Redfish URIs
     REDFISH_URI_FW_INVENTORY = '/redfish/v1/UpdateService/FirmwareInventory'
@@ -83,12 +71,14 @@ class RedfishClient:
     '''
     Constructor
     '''
+
     def __init__(self, curl_path, ip_addr, user, password):
         self.__curl_path = curl_path
         self.__svr_ip = ip_addr
         self.__user = user
         self.__password = password
         self.__token = None
+        self.__scheme = RedfishClient.SCHEME_HTTP
 
     def get_token(self):
         return self.__token
@@ -98,184 +88,290 @@ class RedfishClient:
         self.__token = None
         self.__password = password
 
+    @staticmethod
+    def __curl_config_escape_double_quoted_value(val):
+        '''Escape content for curl -K \"...\" quoted strings (\\ and ").'''
+        if val is None:
+            return ''
+        if not isinstance(val, str):
+            val = os.fspath(val)
+        return val.replace('\\', '\\\\').replace('"', '\\"')
+
+    def __curl_redfish_url(self, path_without_scheme):
+        return f'{self.__scheme}://{self.__svr_ip}{path_without_scheme}'
+
+    def __apply_scheme_to_curl_config(self, curl_config):
+        return RedfishClient._URL_SCHEME_RE.sub(
+            r'\1' + self.__scheme + '://', curl_config, count=1)
+
+    @staticmethod
+    def __curl_rc_proves_no_connection(curl_rc):
+        return curl_rc in RedfishClient._CURL_RC_NO_CONNECTION
+
+    def __try_alt_scheme_fallback(self, curl_config, ret, output_str,
+                                  error_str, curl_rc):
+        '''Retry once on the other scheme when curl never reached the BMC.
+
+        BMC firmware may move between HTTP-only and HTTPS-only at any time,
+        so this stays armed for the whole client lifetime instead of latching
+        on the first scheme that worked. The scheme in use is kept sticky, so
+        a reachable BMC costs no extra curl invocation.
+
+        Resending is only safe when curl failed before delivering the request
+        (see _CURL_RC_NO_CONNECTION), otherwise a POST or PATCH the BMC has
+        already applied would be replayed on the other scheme.
+        '''
+        if not self.__curl_rc_proves_no_connection(curl_rc):
+            return (ret, output_str, error_str)
+
+        prev_scheme = self.__scheme
+        self.__scheme = RedfishClient._ALT_SCHEME[prev_scheme]
+        ret_alt, out_alt, err_alt, rc_alt = self.__exec_curl_cmd_internal(
+            curl_config)
+        # Any reply, including an error one, means this scheme is the live
+        # endpoint, so keep it and report its result.
+        if not self.__curl_rc_proves_no_connection(rc_alt):
+            return (ret_alt, out_alt, err_alt)
+
+        # BMC unreachable on both schemes: keep the previous one so a
+        # transient outage does not flip the client onto a dead scheme.
+        self.__scheme = prev_scheme
+        return (ret, output_str, error_str)
+
+    def __curl_config_auth_header_line(self):
+        return (
+            'header = "X-Auth-Token: ' +
+            self.__curl_config_escape_double_quoted_value(self.__token) + '"'
+        )
+
     '''
-    Build the POST command to get bearer token
+    Build curl stdin config for POST /login (credentials in config only, never argv).
     '''
+
     def __build_login_cmd(self, password, timeout=DEFAULT_GET_TIMEOUT):
-        cmd = f'{self.__curl_path} -m {timeout} -k ' \
-            f'-H "Content-Type: application/json" ' \
-            f'-X POST https://{self.__svr_ip}/login ' \
-            f'-d \'{{"username" : "{self.__user}", "password" : "{password}"}}\''
-        return cmd
+        body = json.dumps({'username': self.__user, 'password': password})
+        cred_escape = self.__curl_config_escape_double_quoted_value(body)
+        login_url_escape = self.__curl_config_escape_double_quoted_value(
+            self.__curl_redfish_url('/login'))
+        return '\n'.join([
+            self._CFG_LOGIN_PREFIX.rstrip('\n'),
+            'insecure',
+            f'max-time = {timeout}',
+            'header = "Content-Type: application/json"',
+            'request = POST',
+            f'url = "{login_url_escape}"',
+            f'data-raw = "{cred_escape}"',
+        ])
 
     '''
-    Build the GET command
+    Build curl stdin config for GET (token off argv).
     '''
+
     def __build_get_cmd(self, uri, timeout=DEFAULT_GET_TIMEOUT):
-        cmd = f'{self.__curl_path} -m {timeout} -k ' \
-            f'-H "X-Auth-Token: {self.__token}" --request GET ' \
-            f'--location https://{self.__svr_ip}{uri}'
-        return cmd
+        full_url_esc = self.__curl_config_escape_double_quoted_value(
+            self.__curl_redfish_url(uri))
+        return '\n'.join([
+            '# hw-mgmt-redfish: GET',
+            'insecure',
+            f'max-time = {timeout}',
+            'location',
+            self.__curl_config_auth_header_line(),
+            'request = GET',
+            f'url = "{full_url_esc}"',
+        ])
 
     '''
-    Build the POST command to do firmware update
+    Build curl stdin config for firmware upload POST (token off argv).
     '''
+
     def __build_fw_update_cmd(self, fw_image):
-        cmd = f'{self.__curl_path} -k -H "X-Auth-Token: {self.__token}" ' \
-            f'-H "Content-Type: application/octet-stream" -X POST ' \
-            f'https://{self.__svr_ip}' \
-            f'{RedfishClient.REDFISH_URI_UPDATE_SERVICE} -T {fw_image}'
-        return cmd
+        url_esc = self.__curl_config_escape_double_quoted_value(
+            self.__curl_redfish_url(RedfishClient.REDFISH_URI_UPDATE_SERVICE))
+        up_esc = self.__curl_config_escape_double_quoted_value(fw_image)
+        return '\n'.join([
+            '# hw-mgmt-redfish: fw-post-upload',
+            'insecure',
+            self.__curl_config_auth_header_line(),
+            'header = "Content-Type: application/octet-stream"',
+            'request = POST',
+            f'upload-file = "{up_esc}"',
+            f'url = "{url_esc}"',
+        ])
 
     '''
-    Build the PATCH command to change login password
+    Build curl stdin config for PATCH account password (token off argv).
     '''
+
     def __build_change_password_cmd(self, new_password):
-        cmd = f'{self.__curl_path} -k -H "X-Auth-Token: {self.__token}" ' \
-            f'-H "Content-Type: application/json" -X PATCH ' \
-            f'https://{self.__svr_ip}' \
-            f'{RedfishClient.REDFISH_URI_ACCOUNTS}/{self.__user} ' \
-            f'-d \'{{"Password" : "{new_password}"}}\''
-        return cmd
+        url_esc = self.__curl_config_escape_double_quoted_value(
+            self.__curl_redfish_url(
+                f'{RedfishClient.REDFISH_URI_ACCOUNTS}/{self.__user}'))
+        body = json.dumps({'Password': new_password})
+        data_esc = self.__curl_config_escape_double_quoted_value(body)
+        return '\n'.join([
+            '# hw-mgmt-redfish: PATCH account-self',
+            'insecure',
+            self.__curl_config_auth_header_line(),
+            'header = "Content-Type: application/json"',
+            'request = PATCH',
+            f'url = "{url_esc}"',
+            f'data-raw = "{data_esc}"',
+        ])
 
     def _build_change_user_password_cmd(self, user, new_password):
-        cmd = f'{self.__curl_path} -k -H "X-Auth-Token: {self.__token}" ' \
-            f'-H "Content-Type: application/json" -X PATCH ' \
-            f'https://{self.__svr_ip}' \
-            f'{RedfishClient.REDFISH_URI_ACCOUNTS}/{user} ' \
-            f'-d \'{{"Password" : "{new_password}"}}\''  # Change password for the specific user
-        return cmd
+        url_esc = self.__curl_config_escape_double_quoted_value(
+            self.__curl_redfish_url(
+                f'{RedfishClient.REDFISH_URI_ACCOUNTS}/{user}'))
+        body = json.dumps({'Password': new_password})
+        data_esc = self.__curl_config_escape_double_quoted_value(body)
+        return '\n'.join([
+            '# hw-mgmt-redfish: PATCH account-user',
+            'insecure',
+            self.__curl_config_auth_header_line(),
+            'header = "Content-Type: application/json"',
+            'request = PATCH',
+            f'url = "{url_esc}"',
+            f'data-raw = "{data_esc}"',
+        ])
 
     def _build_change_user_password_after_factory_cmd(self, user, user_pwd, new_password):
-        cmd = f'{self.__curl_path} -k -u {user}:{user_pwd} ' \
-            f'-H "Content-Type: application/json" -X PATCH ' \
-            f'https://{self.__svr_ip}' \
-            f'{RedfishClient.REDFISH_URI_ACCOUNTS}/{user} ' \
-            f'-d \'{{"Password" : "{new_password}"}}\''  # Change password for the specific user
-        return cmd
+        user_esc = self.__curl_config_escape_double_quoted_value(
+            f'{user}:{user_pwd}')
+        url_esc = self.__curl_config_escape_double_quoted_value(
+            self.__curl_redfish_url(
+                f'{RedfishClient.REDFISH_URI_ACCOUNTS}/{user}'))
+        body = json.dumps({'Password': new_password})
+        data_esc = self.__curl_config_escape_double_quoted_value(body)
+        return '\n'.join([
+            '# hw-mgmt-redfish: PATCH account-factory',
+            'insecure',
+            f'user = "{user_esc}"',
+            'header = "Content-Type: application/json"',
+            'request = PATCH',
+            f'url = "{url_esc}"',
+            f'data-raw = "{data_esc}"',
+        ])
 
     def _build_delete_cmd(self, user_to_delete):
-        # curl -k -H "X-Auth-Token: $bmc_token" -X DELETE https://${bmc}/redfish/v1/AccountService/Accounts/admin_user
-        cmd = f'{self.__curl_path} -k -H "X-Auth-Token: {self.__token}" ' \
-            f'-X DELETE ' \
-            f'https://{self.__svr_ip}' \
-            f'{RedfishClient.REDFISH_URI_ACCOUNTS}/{user_to_delete} '
-        return cmd
+        url_esc = self.__curl_config_escape_double_quoted_value(
+            self.__curl_redfish_url(
+                f'{RedfishClient.REDFISH_URI_ACCOUNTS}/{user_to_delete}'))
+        return '\n'.join([
+            '# hw-mgmt-redfish: DELETE account',
+            'insecure',
+            self.__curl_config_auth_header_line(),
+            'request = DELETE',
+            f'url = "{url_esc}"',
+        ])
 
     '''
-    Build the PATCH command to set 'ForceUpdate' attribute
+    Build curl stdin config for PATCH ForceUpdate (token off argv).
     '''
+
     def __build_set_force_update_cmd(self, force):
-        value = 'true' if force else 'false'
-        cmd = f'{self.__curl_path} -k -H "X-Auth-Token: {self.__token}" ' \
-            f'-X PATCH -d \'{{"HttpPushUriOptions":{{"ForceUpdate":{value}}}}}\' ' \
-            f'https://{self.__svr_ip}' \
-            f'{RedfishClient.REDFISH_URI_UPDATE_SERVICE}'
-        return cmd
+        body = json.dumps({'HttpPushUriOptions': {'ForceUpdate': bool(force)}})
+        data_esc = self.__curl_config_escape_double_quoted_value(body)
+        url_esc = self.__curl_config_escape_double_quoted_value(
+            self.__curl_redfish_url(RedfishClient.REDFISH_URI_UPDATE_SERVICE))
+        return '\n'.join([
+            '# hw-mgmt-redfish: PATCH force-update',
+            'insecure',
+            self.__curl_config_auth_header_line(),
+            'header = "Content-Type: application/json"',
+            'request = PATCH',
+            f'url = "{url_esc}"',
+            f'data-raw = "{data_esc}"',
+        ])
 
     '''
-    Build generic POST command
+    Build curl stdin config for generic JSON POST (token off argv).
     '''
-    def __build_post_cmd(self, uri, data_dict, timeout=DEFAULT_GET_TIMEOUT):
-        data_str = json.dumps(data_dict)
-        cmd = f'{self.__curl_path} -m {timeout} -k -H "X-Auth-Token: {self.__token}" ' \
-            f'-H "Content-Type: application/json" ' \
-            f'-X POST https://{self.__svr_ip}{uri} ' \
-            f'-d \'{data_str}\''
-        return cmd
+
+    def __build_post_cmd(self, uri, data_dict=None, timeout=DEFAULT_GET_TIMEOUT):
+        url_esc = self.__curl_config_escape_double_quoted_value(
+            self.__curl_redfish_url(uri))
+        lines = [
+            '# hw-mgmt-redfish: POST json',
+            'insecure',
+            f'max-time = {timeout}',
+            self.__curl_config_auth_header_line(),
+            'header = "Content-Type: application/json"',
+            'request = POST',
+            f'url = "{url_esc}"',
+        ]
+        if data_dict is not None:
+            data_str = json.dumps(data_dict)
+            data_esc = self.__curl_config_escape_double_quoted_value(data_str)
+            lines.append(f'data-raw = "{data_esc}"')
+        return '\n'.join(lines)
+
+    def __parse_curl_output(self, curl_output):
+        '''
+        Split curl -w trailer from body. Trailer must be at end of stdout only.
+        '''
+        match = RedfishClient._CURL_HTTP_TRAILER_RE.search(curl_output)
+        if match:
+            return (curl_output[:match.start()], match.group(1))
+        return (curl_output, None)
 
     '''
-    Obfuscate username and password while asking for bearer token
+    Execute cURL command and return the output, error messages and the raw
+    cURL exit code (needed to tell a failed connect from a lost reply).
     '''
-    def __obfuscate_user_password(self, cmd):
-        pattern = r'"username" : "[^"]*", "password" : "[^"]*"'
-        replacement = '"username" : "******", "password" : "******"'
-        obfuscation_cmd = re.sub(pattern, replacement, cmd)
-        return obfuscation_cmd
 
-    '''
-    Obfuscate bearer token in the response string
-    '''
-    def __obfuscate_token_response(self, response):
-        # Credential obfuscation
-        pattern = r'"token": "[^"]*"'
-        replacement = '"token": "******"'
-        obfuscation_response = re.sub(pattern,
-                                      replacement,
-                                      response)
-        return obfuscation_response
+    def __exec_curl_cmd_internal(self, curl_config):
+        curl_config = self.__apply_scheme_to_curl_config(curl_config)
 
-    '''
-    Obfuscate bearer token passed to cURL
-    '''
-    def __obfuscate_auth_token(self, cmd):
-        pattern = r'X-Auth-Token: [^"]+'
-        replacement = 'X-Auth-Token: ******'
-
-        obfuscation_cmd = re.sub(pattern, replacement, cmd)
-        return obfuscation_cmd
-
-    '''
-    Obfuscate password while aksing for password change
-    '''
-    def __obfuscate_password(self, cmd):
-        pattern = r'"Password" : "[^"]*"'
-        replacement = '"Password" : "******"'
-        obfuscation_cmd = re.sub(pattern, replacement, cmd)
-
-        return obfuscation_cmd
-
-    '''
-    Execute cURL command and return the output and error messages
-    '''
-    def __exec_curl_cmd_internal(self, cmd):
-
-        # Will not print task monitor to syslog
-        task_mon = (RedfishClient.REDFISH_URI_TASKS in cmd)
-        login_cmd = ('/login ' in cmd)
-        password_change = (RedfishClient.REDFISH_URI_ACCOUNTS in cmd)
-
-        # Credential obfuscation
-        if login_cmd:
-            obfuscation_cmd = self.__obfuscate_user_password(cmd)
-        else:
-            obfuscation_cmd = self.__obfuscate_auth_token(cmd)
-
-        if password_change:
-            obfuscation_cmd = self.__obfuscate_password(obfuscation_cmd)
-
-        process = subprocess.Popen(shlex.split(cmd),
-                                   stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE)
-        output, error = process.communicate()
-        output_str = output.decode('utf-8')
+        curl_argv = [
+            self.__curl_path,
+            '-w', '\nHTTP Status Code: %{http_code}',
+            '-K', '-',
+        ]
+        process = subprocess.Popen(
+            curl_argv,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        stdin_bytes = curl_config.encode('utf-8')
+        output, error = process.communicate(input=stdin_bytes)
+        output_decoded = output.decode('utf-8')
         error_str = error.decode('utf-8')
-        ret = process.returncode
-        # print ("Curl send:{}\n".format(cmd))
-        # print ("Curl rcv: err:{}\nout:{}".format(error_str, output_str))
+        curl_rc = process.returncode
+        ret = curl_rc
 
-        if (ret > 0):
+        if ret > 0:
             ret = RedfishClient.ERR_CODE_CURL_FAILURE
 
-        if (ret == 0):  # cURL retuns ok
-            if login_cmd:
-                obfuscation_output_str = \
-                    self.__obfuscate_token_response(output_str)
-            else:
-                obfuscation_output_str = output_str
+        output_str, _http = self.__parse_curl_output(output_decoded)
+        output_str = output_str.rstrip('\n')
 
-        else:  # cURL returns error
-            # Extract cURL command failure reason
+        if ret != 0:
             match = re.search(r'curl: \([0-9]+\) (.*)', error_str)
             if match:
                 error_str = match.group(1)
 
-        return (ret, output_str, error_str)
+        return (ret, output_str, error_str, curl_rc)
+
+    def __update_token_in_curl_config(self, curl_config):
+        if self.__token is None:
+            return curl_config
+        hdr = (
+            'header = "X-Auth-Token: ' +
+            self.__curl_config_escape_double_quoted_value(self.__token) + '"')
+        return re.sub(
+            r'^header = "X-Auth-Token:[^"]*"',
+            hdr,
+            curl_config,
+            count=1,
+            flags=re.MULTILINE)
 
     def __get_http_request_type(self, cmd):
+        m = re.search(r'^request = (\w+)', cmd, re.MULTILINE | re.I)
+        if m:
+            return m.group(1).upper()
 
         patterns = (r'-X[ \t]+([A-Z]+)', r'--request[ \t]+([A-Z]+)')
-
         for pattern in patterns:
             match = re.search(pattern, cmd)
             if match:
@@ -287,17 +383,21 @@ class RedfishClient:
     Wrapper function to execute the given cURL command which can deal with
     invalid bearer token case.
     '''
-    def exec_curl_cmd(self, cmd):
-        is_login_cmd = ('/login ' in cmd)
 
-        req_type = self.__get_http_request_type(cmd)
+    def exec_curl_cmd(self, curl_config):
+        is_login_cmd = curl_config.startswith(RedfishClient._CFG_LOGIN_PREFIX)
+
+        req_type = self.__get_http_request_type(curl_config)
         is_patch_req = (req_type == 'PATCH')
 
         # Not login, return
         if (not self.has_login()) and (not is_login_cmd):
             return (RedfishClient.ERR_CODE_NOT_LOGIN, 'Not login', 'Not login')
 
-        ret, output_str, error_str = self.__exec_curl_cmd_internal(cmd)
+        ret, output_str, error_str, curl_rc = self.__exec_curl_cmd_internal(
+            curl_config)
+        ret, output_str, error_str = self.__try_alt_scheme_fallback(
+            curl_config, ret, output_str, error_str, curl_rc)
 
         is_empty_response = ((ret == 0) and (len(output_str) == 0))
 
@@ -305,17 +405,16 @@ class RedfishClient:
         # GET & POST.
         # Need to re-generate token
         if (is_empty_response and (not is_login_cmd) and (not is_patch_req)):
-            # print(f'need to regenerate token..')
             self.__token = None
             ret = self.login()
             if ret == RedfishClient.ERR_CODE_OK:
-                ret, output_str, error_str = self.__exec_curl_cmd_internal(cmd)
+                curl_retry = self.__update_token_in_curl_config(curl_config)
+                ret, output_str, error_str, _rc = \
+                    self.__exec_curl_cmd_internal(curl_retry)
             elif ret == RedfishClient.ERR_CODE_BAD_CREDENTIAL:
-                # Login fails, invalidate token.
                 self.__token = None
                 return (ret, 'Bad credential', 'Bad credential')
             else:
-                # Login fails, invalidate token.
                 self.__token = None
                 return (ret, 'Login failure', 'Login failure')
 
@@ -324,12 +423,35 @@ class RedfishClient:
     '''
     Check if already login
     '''
+
     def has_login(self):
         return self.__token is not None
 
     '''
     Login Redfish server and get bearer token
     '''
+
+    def __apply_login_response(self, response, password):
+        '''Map POST /login body to ERR_CODE_* and store token on success.'''
+        if len(response) == 0:
+            return RedfishClient.ERR_CODE_BAD_CREDENTIAL
+
+        try:
+            json_response = json.loads(response)
+        except Exception:
+            return RedfishClient.ERR_CODE_INVALID_JSON_FORMAT
+
+        if 'error' in json_response:
+            return RedfishClient.ERR_CODE_GENERIC_ERROR
+
+        token = json_response.get('token')
+        if token is None:
+            return RedfishClient.ERR_CODE_UNEXPECTED_RESPONSE
+
+        self.__token = token
+        self.__password = password
+        return RedfishClient.ERR_CODE_OK
+
     def login(self, password=None):
         if self.has_login():
             return RedfishClient.ERR_CODE_OK
@@ -337,46 +459,18 @@ class RedfishClient:
         if not password:
             password = self.__password
 
-        cmd = self.__build_login_cmd(password)
-        # print(f'cmd:{cmd}')
-        ret, response, error = self.exec_curl_cmd(cmd)
+        curl_cfg = self.__build_login_cmd(password)
+        ret, response, error = self.exec_curl_cmd(curl_cfg)
 
-        if (ret != 0):  # cURL execution error
-            ret = RedfishClient.ERR_CODE_CURL_FAILURE
-        else:
-            # Note that 'curl' returns 0 and empty response
-            # in case of invalid user/password
-            if len(response) == 0:
-                msg = 'Incorrect username or password\n'
-                ret = RedfishClient.ERR_CODE_BAD_CREDENTIAL
-            else:
-                try:
-                    json_response = json.loads(response)
-                    if 'error' in json_response:
-                        msg = json_response['error']['message']
-                        ret = RedfishClient.ERR_CODE_GENERIC_ERROR
-                    elif 'token' in json_response:
-                        token = json_response['token']
-                        if token is not None:
-                            ret = RedfishClient.ERR_CODE_OK
-                            self.__token = token
-                            self.__password = password
-                        else:
-                            msg = 'Empty "token" field found\n'
-                            ret = RedfishClient.ERR_CODE_UNEXPECTED_RESPONSE
-                    else:
-                        msg = 'No "token" field found\n'
-                        ret = RedfishClient.ERR_CODE_UNEXPECTED_RESPONSE
-                except Exception as e:
-                    msg = 'Invalid json format\n'
-                    ret = RedfishClient.ERR_CODE_INVALID_JSON_FORMAT
+        if ret != 0:
+            return RedfishClient.ERR_CODE_CURL_FAILURE
 
-        return ret
+        return self.__apply_login_response(response, password)
 
     def build_get_cmd(self, uri):
         return self.__build_get_cmd(uri)
 
-    def build_post_cmd(self, uri, data_dict):
+    def build_post_cmd(self, uri, data_dict=None):
         return self.__build_post_cmd(uri, data_dict)
 
 
@@ -393,7 +487,8 @@ class BMCAccessor(object):
     BMC_ADMIN_ACCOUNT = 'admin'
     BMC_DEFAULT_PASSWORD = '0penBmc'
     BMC_NOS_ACCOUNT = 'yormnAnb'  # used for communication between NOS and BMC
-    BMC_NOS_ACCOUNT_DEFAULT_PASSWORD = "ABYX12#14artb51"  # default pwd of the NOS/BMC user, during the flow will be changed to tpm_pwd
+    # default pwd of the NOS/BMC user, during the flow will be changed to tpm_pwd
+    BMC_NOS_ACCOUNT_DEFAULT_PASSWORD = "ABYX12#14artb51"
     BMC_DIR = "/host/bmc"
     BMC_PASS_FILE = "bmc_pass"
     BMC_TPM_HEX_FILE = "hw_mgmt_const.bin"
@@ -405,13 +500,25 @@ class BMCAccessor(object):
     FLOCK_TIMEOUT_SEC = 10
     LEGACY_PLATFORM_PATTERN = r'N5\d{3}_LD'
 
-    def __init__(self):
+    def __init__(self, logger=None):
         # TBD: Token persistency.
+        self.logger = logger
 
         self.rf_client = RedfishClient(BMCAccessor.CURL_PATH,
                                        self.get_ip_addr(),
                                        BMCAccessor.BMC_NOS_ACCOUNT,
                                        self.get_login_password())
+
+    def _log(self, level, message):
+        # Send the message to the logger given by the caller. Without a logger
+        # (e.g. a standalone script) fall back to print: errors go to stderr,
+        # everything else to stdout.
+        if self.logger:
+            getattr(self.logger, level)(message)
+        elif level == "error":
+            print(message, file=sys.stderr)
+        else:
+            print(message)
 
     def get_ip_addr(self):
         # Return BMC IP address. get usb0 IP address and replace the last
@@ -440,8 +547,14 @@ class BMCAccessor(object):
                 def redfish_api_wrapper(*args, **kwargs):
                     ret, data = api_func(*args, **kwargs)
                     if ret == RedfishClient.ERR_CODE_BAD_CREDENTIAL:
-                        # Trigger credential restore flow
-                        restored = self.restore_tpm_credential()
+                        # Optional hook; do not read self.restore_tpm_credential
+                        # directly — missing attr recurses __getattr__.
+                        restore_fn = getattr(
+                            self, 'restore_tpm_credential', None)
+                        if callable(restore_fn):
+                            restored = restore_fn()
+                        else:
+                            restored = False
                         if restored:
                             # Execute again
                             ret, data = api_func(*args, **kwargs)
@@ -532,7 +645,8 @@ class BMCAccessor(object):
             subprocess.run(cmd, shell=True, check=True)
         except subprocess.CalledProcessError as e:
             raise Exception(f"Failed to write hex file: {e}")
-        tpm_command = ["tpm2_createprimary", "-C", "o", "-u", f"{self.BMC_DIR}/{self.BMC_TPM_HEX_FILE}", "-G", "aes256cfb"]
+        tpm_command = ["tpm2_createprimary", "-C", "o", "-u",
+                       f"{self.BMC_DIR}/{self.BMC_TPM_HEX_FILE}", "-G", "aes256cfb"]
         try:
             result = subprocess.run(tpm_command, capture_output=True, check=True, text=True)
         except subprocess.CalledProcessError as e:
@@ -541,15 +655,17 @@ class BMCAccessor(object):
         while attempt <= max_attempts:
             if attempt > 1:
                 const = f"1300NVOS-BMC-USER-Const-{attempt}"
-                mess = f"Password did not meet criteria; retrying with const: {const}"
-                # print(mess)
                 tpm_command = f'echo -n "{const}" | tpm2_createprimary -C o -G aes -u -'
                 try:
                     result = subprocess.run(tpm_command, shell=True, capture_output=True, check=True, text=True)
                 except subprocess.CalledProcessError as e:
-                    print(f"[_handle_legacy_password] tpm2_createprimary (stdin, attempt={attempt}) failed: returncode={e.returncode}", file=sys.stderr)
+                    self._log(
+                        "error",
+                        f"[_handle_legacy_password] tpm2_createprimary "
+                        f"(stdin, attempt={attempt}) failed: "
+                        f"returncode={e.returncode}")
                     if e.stderr:
-                        print(f"[_handle_legacy_password] stderr: {e.stderr.strip()}", file=sys.stderr)
+                        self._log("error", f"[_handle_legacy_password] stderr: {e.stderr.strip()}")
                     raise Exception(f"Failed to create primary with stdin: {e}")
 
             symcipher_pattern = r"symcipher:\s+([\da-fA-F]+)"
@@ -579,7 +695,8 @@ class BMCAccessor(object):
                     break
 
             variety_check = len(set(symcipher_value)) >= 5
-            repeating_pattern_check = sum(1 for i in range(pass_len - 1) if symcipher_value[i] == symcipher_value[i + 1]) <= max_repeat
+            repeating_pattern_check = sum(1 for i in range(pass_len - 1)
+                                          if symcipher_value[i] == symcipher_value[i + 1]) <= max_repeat
 
             # check for consecutive_pairs
             count = 0
@@ -653,57 +770,68 @@ class BMCAccessor(object):
 
     def try_rf_login(self, user, password):
         self.rf_client.update_credentials(user, password)
-        ret = self.rf_client.login()
-        return ret
+        return self.rf_client.login()
+
+    def _report_bmc_login_flow(self, flow_steps):
+        failed = any("'" in step for step in flow_steps)
+        status = 'Fail' if failed else 'Pass'
+        self._log("error" if failed else "info",
+                  f'BMC Login {status}, Flow: {"->".join(flow_steps)}')
 
     def login(self, password=None):
-        print("Login to BMC")
-        cp = []
+        '''Establish a Redfish session as BMC_NOS_ACCOUNT (multi-step fallback).'''
+        self._log("info", 'Login to BMC')
+        flow = []
+        tpm_password = (
+            password if password is not None else self.get_login_password())
+        ret = RedfishClient.ERR_CODE_GENERIC_ERROR
+
         try:
-            cp.append("A")  # try with BMC_NOS_ACCOUNT and TPM password")
-            ret = self.try_rf_login(BMCAccessor.BMC_NOS_ACCOUNT, self.get_login_password())
+            flow.append('A')
+            ret = self.try_rf_login(
+                BMCAccessor.BMC_NOS_ACCOUNT, tpm_password)
             if ret == RedfishClient.ERR_CODE_OK:
-                cp.append("Z1")
+                flow.append('Z1')
                 return ret
 
-            cp.append("B")  # try with BMC_NOS_ACCOUNT and bmc account default password")
-            ret = self.try_rf_login(BMCAccessor.BMC_NOS_ACCOUNT, BMCAccessor.BMC_NOS_ACCOUNT_DEFAULT_PASSWORD)
+            flow.append('B')
+            ret = self.try_rf_login(
+                BMCAccessor.BMC_NOS_ACCOUNT,
+                BMCAccessor.BMC_NOS_ACCOUNT_DEFAULT_PASSWORD)
             if ret == RedfishClient.ERR_CODE_OK:
-                cp.append("Z2")
-                ret = self.reset_user_password(BMCAccessor.BMC_NOS_ACCOUNT, self.get_login_password())
+                ret = self.reset_user_password(
+                    BMCAccessor.BMC_NOS_ACCOUNT, tpm_password)
                 if ret == RedfishClient.ERR_CODE_OK:
-                    cp.append("Z2")
+                    flow.append('Z2')
                 else:
-                    cp.append("Z'1")
+                    flow.append("Z'1")
                 return ret
 
-            cp.append("C")  # login as admin and tpm pwd")
-            ret = self.try_rf_login(BMCAccessor.BMC_ADMIN_ACCOUNT, self.get_login_password())
+            flow.append('C')
+            ret = self.try_rf_login(
+                BMCAccessor.BMC_ADMIN_ACCOUNT, tpm_password)
             if ret != RedfishClient.ERR_CODE_OK:
-                cp.append("C1")  # login as admin and default pwd")
-                ret = self.try_rf_login(BMCAccessor.BMC_ADMIN_ACCOUNT, BMCAccessor.BMC_DEFAULT_PASSWORD)
+                flow.append('C1')
+                ret = self.try_rf_login(
+                    BMCAccessor.BMC_ADMIN_ACCOUNT,
+                    BMCAccessor.BMC_DEFAULT_PASSWORD)
                 if ret != RedfishClient.ERR_CODE_OK:
-                    cp.append("Z'2")
+                    flow.append("Z'2")
                     return ret
 
-            cp.append("D")  # add BMC_NOS_ACCOUNT with tpm pwd")
-            self.rf_client.update_credentials(BMCAccessor.BMC_ADMIN_ACCOUNT, BMCAccessor.BMC_DEFAULT_PASSWORD)
-            ret = self.rf_client.login()
+            flow.append('D')
+            self.rf_client.update_credentials(
+                BMCAccessor.BMC_ADMIN_ACCOUNT,
+                BMCAccessor.BMC_DEFAULT_PASSWORD)
+            self.rf_client.login()
 
-            ret = self.create_user(BMCAccessor.BMC_NOS_ACCOUNT, self.get_login_password())
+            ret = self.create_user(BMCAccessor.BMC_NOS_ACCOUNT, tpm_password)
             if ret == RedfishClient.ERR_CODE_OK:
-                ret = self.try_rf_login(BMCAccessor.BMC_NOS_ACCOUNT, self.get_login_password())
-                if ret == RedfishClient.ERR_CODE_OK:
-                    cp.append("Z3")
-                    return ret
-                else:
-                    cp.append("Z'3")
-                    return ret
+                ret = self.try_rf_login(
+                    BMCAccessor.BMC_NOS_ACCOUNT, tpm_password)
+                flow.append('Z3' if ret == RedfishClient.ERR_CODE_OK else "Z'3")
             else:
-                cp.append("Z'4")
-                return ret
+                flow.append("Z'4")
+            return ret
         finally:
-            if any("'" in item for item in cp):
-                print(f"-- BMC Login Fail, Flow: {'->'.join(cp)}")
-            else:
-                print(f"-- BMC Login Pass, Flow: {'->'.join(cp)}")
+            self._report_bmc_login_flow(flow)
