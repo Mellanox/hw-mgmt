@@ -1,4 +1,47 @@
 ================================================================================
+- V.7.0070.2010
+- Thu, 10 Dec 2026
+--------------------------------------------------------------------------------
+
+- New features
+    - 
+
+- Bug fixes
+    - #5342844, hw-mgmt: scripts: Skip missing SimX overlay files (#3306), ee978f9
+    - #0389827, Revert "hw-mgmt: patches: 6.1-6.12: Add local APIC state dump on lockup" (#3308), bb7cc84
+    - #5211389, hw-mgmt: patches: 6.1-6.12: Add local APIC state dump on lockup, 0b0e9e9
+    - #N/A, Update changelog and release notes for V.7.0070.2009, e94e8b5
+    - #5480162, hw-mgmt: scripts: Make TPM lock file accessible to all users, 7a81a4a
+    - #5481850, hw-mgmt: patches: Scope RAA228942/943 isl68137 restrictions to own variants (#3254) (#3270), d734769
+    - #7185652, hw-mgmt: scripts: Redfish pass messages to own logger instead of syslog, bba610f
+    - #N/A, Update changelog and release notes for V.7.0070.2008, 4b6e5ea
+    - #5445084, hw-mgmt: scripts: Drop journal and dmesg from dump, copy logs to syslog, b7953c8
+    - #N/A, Update changelog and release notes for V.7.0070.2007, b8ed45d
+    - #5376410, hw-mgmt: scripts: Log expected mst removal in PWM write as info, a010da0
+    - #4966961, hw-mgmt: thermal: SPC1: Extend fallback in case if I2C ASIC driver failure (backport to V.7.0070.2000_BR) (#3184), 45f8d8f
+    - #N/A, hw-mgmt: tests: Fix fan validate_rpm harness and skip systemd BMC test without systemctl (#3051) (#3194), ca75810
+    - #5372351, hw-mgmt: patches: 6.1-6.12: Notify BMC on CPU power off completion, e088f3c
+    - #N/A, hw-mgmt: kernel 6.12 BMC: limit ftgmac100 SGMII hard reset to Marvell 88E151x (#3160), fdffe28
+    - #5411449, hw-mgmt: scripts: Do not fail usb0 bring up on a late NOS configuration, 5847aa0
+    - #5372351, hw-mgmt: scripts: Report graceful power off on SPC6 platforms, ed704e9
+    - #5376442, hw-mgmt: scripts: Drop the start limits of the BMC login and usb0 units, df20d74
+    - #5341619, hw-mgmt: patches: 6.1-6.12: Sync mp2975 vout fault limits fix with upstream, e07e613
+    - #5407904, hw-mgmt: patches: 6.1-6.12: Fix SPC6 host driver GPR and ASIC health attributes, e43d27c
+
+- Kernel Patches for New Features:
+    - 
+
+- For detailed patch list: Please view: https://github.com/Mellanox/hw-mgmt/blob/V.7.0070.2010/recipes-kernel/linux/Patch_Status_Table.txt
+
+- Known issues and limitations:
+    - Systems like sn2700 which contain delta 460 PSU may have "Error getting sensor data: dps460/#25: Can't read"
+      which is a temporary inaccessibility of certain alarm attributes read from the PSU.
+    - Systems may show a message of WARNING kernel: … supply vcc not found, using dummy regulator"
+    - Systems SN2010, SN2100, SN2410, SN2700 and SN2740 (and their "-B" variants) require the following flag in kernel cmdline:
+      "acpi_enforce_resources=lax acpi=noirq".
+
+
+================================================================================
 - V.7.0070.2009
 - Tue, 08 Dec 2026
 --------------------------------------------------------------------------------
