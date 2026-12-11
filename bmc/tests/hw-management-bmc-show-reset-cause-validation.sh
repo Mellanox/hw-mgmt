@@ -251,6 +251,17 @@ else
     fail "bmc-raw: raw value '0x00000800' missing from output"
 fi
 
+# bmc-raw: kernel restart reason line
+echo "panic" >"$BMC_RAW/raw_wdt_last_restart"
+out=$(BMC_DIR="$BMC_RAW" BMC_DOMAINS_DIR="$BMC_RAW/domains" HOST_SYSTEM_DIR="$BMC_RAW/host" \
+    sh "$SHOW_SCRIPT" bmc-raw 2>&1)
+if echo "$out" | grep -q "^raw_wdt_last_restart: panic$"; then
+    ok "bmc-raw: raw_wdt_last_restart appears in output"
+else
+    fail "bmc-raw: raw_wdt_last_restart missing from output"
+fi
+rm -f "$BMC_RAW/raw_wdt_last_restart"
+
 # bmc-raw: no raw files → diagnostic
 BMC_RAW_EMPTY="$WORK/bmc_raw_empty"
 mkdir -p "$BMC_RAW_EMPTY"

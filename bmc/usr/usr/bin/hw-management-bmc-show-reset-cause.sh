@@ -29,12 +29,13 @@ Usage: hw-management-bmc-show-reset-cause.sh [-h|--help] [SECTION...]
   SECTION is one of:
     bmc          primary reset_* under the BMC runtime directory
                  (exactly one of reset_pwr_cycle / reset_soft_reboot /
-                 reset_unknown should be 1; v3: SRST splits soft vs
+                 reset_watchdog / reset_unknown should be 1; v3: SRST splits soft vs
                  unknown when WDT/ABR warm evidence is present; EXTRST
                  alone with no WDT/ABR is pwr_cycle, not soft_reboot)
     host         reset_* under the host system path (SONiC switch runtime)
     bmc-domain   hardware detail reset_* under bmc/domains/
-    bmc-raw      raw_scu*_reset_event_log* files under the BMC runtime dir
+    bmc-raw      raw_scu*_reset_event_log* files under the BMC runtime dir,
+                 and raw_wdt_last_restart (kernel restart reason) if exported
 
   Environment overrides:
     BMC_DIR, BMC_DOMAINS_DIR, HOST_SYSTEM_DIR
@@ -114,6 +115,10 @@ section_bmc_raw()
 		found=1
 		printf '%s: %s\n' "$(basename "$f")" "$(cat "$f" 2>/dev/null)"
 	done
+	f="${BMC_DIR}/raw_wdt_last_restart"
+	if [ -f "$f" ]; then
+		printf '%s: %s\n' "$(basename "$f")" "$(cat "$f" 2>/dev/null)"
+	fi
 	if [ "$found" -eq 0 ]; then
 		echo "(no raw_scu*_reset_event_log* files)"
 	fi
