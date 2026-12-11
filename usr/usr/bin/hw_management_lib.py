@@ -49,6 +49,7 @@ ALLOWED_SHELL_CMDS = [
     "iorw",
     "logger",
     "/usr/bin/hw-management-chassis-events.sh",
+    "/usr/bin/hw-management-bmc-nvme-ready.sh",
     "/usr/bin/hw-management-user-dump",
 ]
 

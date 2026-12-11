@@ -755,6 +755,30 @@ function handle_hotplug_event()
 	psu*)
 		handle_hotplug_psu_event "$attribute" "$event"
 		;;
+	power_button|graceful_pwr_off)
+		# Start nvme-ready only when cpu_shutdown_req is not already 1.
+		# When peripheral-updater calls this with val=1, it has already run
+		# the helper and cpu_shutdown_req is 1, so this path does nothing.
+		# udev kills RUN+= children when the RUN command returns, so a
+		# plain '&' would not survive. Start the helper in an independent
+		# transient unit instead; '&' is only a fallback without systemd-run.
+		if [ "$event" = "1" ]; then
+			req=""
+			[ -r /var/run/hw-management/system/cpu_shutdown_req ] && \
+				req=$(tr -d '[:space:]' </var/run/hw-management/system/cpu_shutdown_req)
+			if [ "$req" = "1" ]; then
+				:
+			elif [ -x /usr/bin/hw-management-bmc-nvme-ready.sh ]; then
+				if command -v systemd-run >/dev/null 2>&1; then
+					systemd-run --no-block --collect --quiet \
+						/usr/bin/hw-management-bmc-nvme-ready.sh >/dev/null 2>&1 || \
+						/usr/bin/hw-management-bmc-nvme-ready.sh &
+				else
+					/usr/bin/hw-management-bmc-nvme-ready.sh &
+				fi
+			fi
+		fi
+		;;
 	*)
 		;;
 	esac
