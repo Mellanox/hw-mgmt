@@ -4473,6 +4473,16 @@ _hw_management_install_i2c_trace_exit_trap()
 }
 
 
+create_simx_mock_tree()
+{
+	tar -xzf "/etc/hw-management-virtual/hwmgmt_${sku}.tgz" -C /var/run/ || return
+	if [ "$sku" = "HI183" ]; then
+		process_simx_links || return
+	fi
+	log_info "Created mock hw management tree, exiting."
+	return 0
+}
+
 __usage="
 Usage: $(basename "$0") [Options]
 
@@ -4517,9 +4527,8 @@ case $ACTION in
 		if check_simx && [ "$sku" == "HI180" -o "$sku" == "HI181" -o "$sku" == "HI183" -o "$sku" == "HI187" -o \
 						   "$sku" == "HI193" -o "$sku" == "HI194" -o "$sku" == "HI199" -o "$sku" == "HI200" -o \
 						   "$sku" == "HI201" -o "$sku" == "HI203" ]; then
-			tar -xzf /etc/hw-management-virtual/hwmgmt_$sku.tgz -C /var/run/
-			log_info "Created mock hw management tree, exiting."
-			exit 0
+			create_simx_mock_tree
+			exit $?
 		fi
 		_hw_management_install_i2c_trace_exit_trap
 		do_start
@@ -4642,9 +4651,8 @@ case $ACTION in
 		if check_simx && [ "$sku" == "HI180" -o "$sku" == "HI181" -o "$sku" == "HI183" -o "$sku" == "HI187" -o \
 						   "$sku" == "HI193" -o "$sku" == "HI194" -o "$sku" == "HI199" -o "$sku" == "HI200" -o \
 						   "$sku" == "HI201" -o "$sku" == "HI203" ]; then
-			tar -xzf /etc/hw-management-virtual/hwmgmt_$sku.tgz -C /var/run/
-			log_info "Created mock hw management tree, exiting."
-			exit 0
+			create_simx_mock_tree
+			exit $?
 		fi
 		_hw_management_install_i2c_trace_exit_trap
 		do_start
