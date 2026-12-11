@@ -26,6 +26,13 @@ asic_clk_brd_hw_id, and config1 descriptors used the high bit, shifting
 their sysfs values; for example, psu_qty returned 2147483648 instead of
 2 on a two-PSU system. Set .bit to the field's low bit plus one.
 
+The nvsw-host-spc6 shutdown_unlock attribute was backed by bit 5 of the
+GP0 register, which the CPLD does not implement on this platform, so the
+attribute is removed. The asic2_health, asic3_health and asic4_health
+descriptors used .bit = 1 while their masks are GENMASK(3, 2),
+GENMASK(5, 4) and GENMASK(7, 6), so they reported the health of the
+wrong ASIC. Set their .bit to 3, 5 and 7 to match the CPLD register map.
+
 Upstream-Status: Pending
 
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
