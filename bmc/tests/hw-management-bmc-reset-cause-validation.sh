@@ -193,6 +193,8 @@ if [[ ! -f "$GET_RESET_CAUSE_SCRIPT" ]]; then
 else
     MOCK_BIN="$WORK/mock_bin"
     mkdir -p "$MOCK_BIN"
+    # Do not read the real last_restart when the tests run on a BMC.
+    export WDT_LAST_RESTART="$WORK/no_last_restart"
 
     # Case A: PWRST only (bit 11) - no SRST/EXTRST, no WDT/ABR -> reset_unknown
     # Domain power_on=1 from PWRST.
