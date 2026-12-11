@@ -4413,7 +4413,15 @@ do_chip_up_down()
 				"chipup re-probe asic:$asic_index bus:$asic_i2c_bus addr:$i2c_asic_addr_name"
 			set_i2c_bus_frequency_400KHz
 			echo $i2c_asic_addr > /sys/bus/i2c/devices/i2c-"$asic_i2c_bus"/delete_device
+			delete_rc=$?
 			restore_i2c_bus_frequency_default
+			if [ "$delete_rc" -ne 0 ] || [ -d /sys/bus/i2c/devices/"$asic_i2c_bus"-"$i2c_asic_addr_name" ]; then
+				# The stale client is still there. Fail so the chipup retry loop
+				# drops it with chipdown, instead of reporting success for it.
+				log_err "chipup re-probe: failed to delete minimal device asic:$asic_index bus:$asic_i2c_bus addr:$i2c_asic_addr_name"
+				unlock_service_state_change
+				return 1
+			fi
 			# Device is counted as chipped-up; the re-create below counts it again.
 			change_file_counter "$config_path/asic_chipup_completed" -1
 		fi

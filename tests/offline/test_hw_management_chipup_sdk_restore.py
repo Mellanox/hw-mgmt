@@ -83,10 +83,12 @@ def test_sdk_check_uses_requested_asic_index(tmp_path):
 
 # do_chip_up_down 1 (chipup)
 
-def _run_chipup(tmp_path, pci_path, device_present, completed="0", minimal_unsupported=None):
+def _run_chipup(tmp_path, pci_path, device_present, completed="0", minimal_unsupported=None,
+                delete_fails=False, expect_rc=0):
     """Run the real do_chip_up_down action 1 against a fake I2C sysfs tree.
 
-    The ``events.log`` file lists the I2C device operations in order.
+    The ``events.log`` file lists the I2C device operations in order. With
+    ``delete_fails`` the fake I2C core refuses to delete the device.
     """
     config = tmp_path / "config"
     i2c = tmp_path / "i2c"
@@ -133,7 +135,7 @@ retry_helper() {{ return 0; }}
 restore_i2c_bus_frequency_default() {{
     if [ -s "{bus}/delete_device" ]; then
         echo "delete $(cat {bus}/delete_device)" >> "{events}"
-        rm -rf "{i2c}/{bus_id}-{addr_name}"
+        {delete_cmd}
         : > "{bus}/delete_device"
     fi
     if [ -s "{bus}/new_device" ]; then
@@ -158,10 +160,11 @@ echo RC:$?
         events=events,
         func=func,
         pci=pci_path,
+        delete_cmd=":" if delete_fails else 'rm -rf "{}/{}-{}"'.format(i2c, I2C_BUS, I2C_ADDR_NAME),
     )
     result = _run_bash(script, tmp_path)
     assert result.returncode == 0, result.stderr
-    assert "RC:0" in result.stdout
+    assert "RC:{}".format(expect_rc) in result.stdout
     ops = events.read_text().splitlines() if events.exists() else []
     completed_after = (config / "asic_chipup_completed").read_text().strip()
     return ops, completed_after, (i2c / "{}-{}".format(I2C_BUS, I2C_ADDR_NAME)).is_dir()
@@ -193,6 +196,19 @@ def test_chipup_with_pci_path_creates_missing_device(tmp_path):
     assert ops == ["new mlxsw_minimal {}".format(I2C_ADDR)]
     assert present
     assert completed == "1"
+
+
+def test_chipup_reprobe_delete_failure_reports_failure(tmp_path):
+    """A client that cannot be deleted must fail chipup so the caller retries."""
+    ops, completed, present = _run_chipup(
+        tmp_path, PCI_PATH, device_present=True, completed="1", delete_fails=True, expect_rc=1
+    )
+    # No new client is created over the stale one.
+    assert ops == ["delete {}".format(I2C_ADDR)]
+    assert present
+    # The count is kept for chipdown to drop.
+    assert completed == "1"
+    assert (tmp_path / "config" / "asics_init_done").read_text().strip() == "0"
 
 
 def test_chipup_with_pci_path_skips_reprobe_when_minimal_unsupported(tmp_path):
