@@ -1,0 +1,199 @@
+From 02cfa785fcef5670288bfed1507f55b7c485ebe8 Mon Sep 17 00:00:00 2001
+From: Ciju Rajan K <crajank@nvidia.com>
+Date: Fri, 4 Dec 2026 11:32:26 +0200
+Subject: [PATCH] platform: mellanox: mlx-platform: Introduce cpu power cycle
+
+For GB and XDR systems:
+ - Add a cpld attribute that triggers a cpu only power cycle.
+   NVMe is power cycled too. The ASIC stays powered if
+   perst_en is asserted before the trigger.
+ - Use cpu power cycle as the default watchdog action on XDR
+   and L1 systems, with the type3 watchdog.
+
+Signed-off-by: Ciju Rajan K <crajank@nvidia.com>
+---
+ drivers/platform/mellanox/mlx-platform.c | 91 +++++++++++++++++++++---
+ 1 file changed, 80 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/platform/mellanox/mlx-platform.c b/drivers/platform/mellanox/mlx-platform.c
+index 89e34381d..15c3f9c07 100644
+--- a/drivers/platform/mellanox/mlx-platform.c
++++ b/drivers/platform/mellanox/mlx-platform.c
+@@ -399,6 +399,8 @@
+ #define MLXPLAT_CPLD_WD_MAX_DEVS	2
+ #define MLXPLAT_CPLD_DPU_MAX_DEVS	4
+ 
++#define MLXPLAT_CPLD_WD_CPU_PWR_CYCLE_MASK (GENMASK(7, 0) & ~BIT(1))
++
+ #define MLXPLAT_CPLD_LPC_SYSIRQ		17
+ 
+ /* Minimum power required for turning on Ethernet modular system (WATT) */
+@@ -5715,6 +5717,12 @@ static struct mlxreg_core_data mlxplat_mlxcpld_default_ng_regs_io_data[] = {
+ 		.mask = GENMASK(7, 0) & ~BIT(6),
+ 		.mode = 0200,
+ 	},
++	{
++		.label = "cpu_pwr_cycle",
++		.reg = MLXPLAT_CPLD_LPC_REG_RESET_GP3_OFFSET,
++		.mask = GENMASK(7, 0) & ~BIT(0),
++		.mode = 0200,
++	},
+ 	{
+ 		.label = "jtag_cap",
+ 		.reg = MLXPLAT_CPLD_LPC_REG_FU_CAP_OFFSET,
+@@ -6140,6 +6148,12 @@ static struct mlxreg_core_data mlxplat_mlxcpld_dgx_ng_regs_io_data[] = {
+ 		.mask = GENMASK(7, 0) & ~BIT(6),
+ 		.mode = 0200,
+ 	},
++	{
++		.label = "cpu_pwr_cycle",
++		.reg = MLXPLAT_CPLD_LPC_REG_RESET_GP3_OFFSET,
++		.mask = GENMASK(7, 0) & ~BIT(0),
++		.mode = 0200,
++	},
+ 	{
+ 		.label = "jtag_cap",
+ 		.reg = MLXPLAT_CPLD_LPC_REG_FU_CAP_OFFSET,
+@@ -7602,6 +7616,12 @@ static struct mlxreg_core_data mlxplat_mlxcpld_l1_scale_out_regs_io_data[] = {
+ 		.mask = GENMASK(7, 0) & ~BIT(4),
+ 		.mode = 0200,
+ 	},
++	{
++		.label = "cpu_pwr_cycle",
++		.reg = MLXPLAT_CPLD_LPC_REG_RESET_GP3_OFFSET,
++		.mask = GENMASK(7, 0) & ~BIT(0),
++		.mode = 0200,
++	},
+ 	{
+ 		.label = "bmc_to_cpu_ctrl",
+ 		.reg = MLXPLAT_CPLD_LPC_REG_GP1_OFFSET,
+@@ -8734,6 +8754,39 @@ static struct mlxreg_core_data mlxplat_mlxcpld_wd_main_regs_type3[] = {
+ 	},
+ };
+ 
++/* Type3 watchdog that power cycles the cpu instead of resetting it. */
++static struct mlxreg_core_data mlxplat_mlxcpld_wd_pwr_cycle_main_regs_type3[] = {
++	{
++		.label = "action",
++		.reg = MLXPLAT_CPLD_LPC_REG_WD2_ACT_OFFSET,
++		.mask = MLXPLAT_CPLD_WD_CPU_PWR_CYCLE_MASK,
++		.bit = 1,
++	},
++	{
++		.label = "timeout",
++		.reg = MLXPLAT_CPLD_LPC_REG_WD2_TMR_OFFSET,
++		.mask = MLXPLAT_CPLD_WD_TYPE2_TO_MASK,
++		.health_cntr = MLXPLAT_CPLD_WD3_DFLT_TIMEOUT,
++	},
++	{
++		.label = "timeleft",
++		.reg = MLXPLAT_CPLD_LPC_REG_WD2_TMR_OFFSET,
++		.mask = MLXPLAT_CPLD_WD_TYPE2_TO_MASK,
++	},
++	{
++		.label = "ping",
++		.reg = MLXPLAT_CPLD_LPC_REG_WD2_ACT_OFFSET,
++		.mask = MLXPLAT_CPLD_WD_CPU_PWR_CYCLE_MASK,
++		.bit = 1,
++	},
++	{
++		.label = "reset",
++		.reg = MLXPLAT_CPLD_LPC_REG_RESET_CAUSE_OFFSET,
++		.mask = GENMASK(7, 0) & ~BIT(6),
++		.bit = 6,
++	},
++};
++
+ static struct mlxreg_core_data mlxplat_mlxcpld_wd_aux_regs_type3[] = {
+ 	{
+ 		.label = "action",
+@@ -8775,6 +8828,21 @@ static struct mlxreg_core_platform_data mlxplat_mlxcpld_wd_set_type3[] = {
+ 	},
+ };
+ 
++static struct mlxreg_core_platform_data mlxplat_mlxcpld_wd_pwr_cycle_set_type3[] = {
++	{
++		.data = mlxplat_mlxcpld_wd_pwr_cycle_main_regs_type3,
++		.counter = ARRAY_SIZE(mlxplat_mlxcpld_wd_pwr_cycle_main_regs_type3),
++		.version = MLX_WDT_TYPE3,
++		.identity = "mlx-wdt-main",
++	},
++	{
++		.data = mlxplat_mlxcpld_wd_aux_regs_type3,
++		.counter = ARRAY_SIZE(mlxplat_mlxcpld_wd_aux_regs_type3),
++		.version = MLX_WDT_TYPE3,
++		.identity = "mlx-wdt-aux",
++	},
++};
++
+ static bool mlxplat_mlxcpld_writeable_reg(struct device *dev, unsigned int reg)
+ {
+ 	switch (reg) {
+@@ -10068,8 +10136,8 @@ static int __init mlxplat_dmi_l1_switch_matched(const struct dmi_system_id *dmi)
+ 	mlxplat_led = &mlxplat_l1_switch_led_data;
+ 	mlxplat_regs_io = &mlxplat_default_ng_regs_io_data;
+ 	mlxplat_fan = &mlxplat_default_fan_data;
+-	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_set_type2); i++)
+-		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_set_type2[i];
++	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_pwr_cycle_set_type3); i++)
++		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_pwr_cycle_set_type3[i];
+ 	mlxplat_i2c = &mlxplat_mlxcpld_i2c_ng_data;
+ 	mlxplat_regmap_config = &mlxplat_mlxcpld_regmap_config_rack_switch;
+ 	pm_power_off = mlxplat_poweroff;
+@@ -10092,8 +10160,8 @@ static int __init mlxplat_dmi_l1_g3_switch_matched(const struct dmi_system_id *d
+ 	mlxplat_led = &mlxplat_l1_g3_switch_led_data;
+ 	mlxplat_regs_io = &mlxplat_default_ng_regs_io_data;
+ 	mlxplat_fan = &mlxplat_default_fan_data;
+-	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_set_type2); i++)
+-		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_set_type2[i];
++	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_pwr_cycle_set_type3); i++)
++		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_pwr_cycle_set_type3[i];
+ 	mlxplat_i2c = &mlxplat_mlxcpld_i2c_ng_data;
+ 	mlxplat_regmap_config = &mlxplat_mlxcpld_regmap_config_rack_switch;
+ 	pm_power_off = mlxplat_poweroff;
+@@ -10148,8 +10216,8 @@ static int __init mlxplat_dmi_xdr_matched(const struct dmi_system_id *dmi)
+ 	mlxplat_led = &mlxplat_xdr_led_data;
+ 	mlxplat_regs_io = &mlxplat_default_ng_regs_io_data;
+ 	mlxplat_fan = &mlxplat_xdr_fan_data;
+-	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_set_type2); i++)
+-		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_set_type2[i];
++	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_pwr_cycle_set_type3); i++)
++		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_pwr_cycle_set_type3[i];
+ 	mlxplat_i2c = &mlxplat_mlxcpld_i2c_ng_data;
+ 	mlxplat_regmap_config = &mlxplat_mlxcpld_regmap_config_ng400;
+ 
+@@ -10169,8 +10237,8 @@ static int __init mlxplat_dmi_xdr_liq_matched(const struct dmi_system_id *dmi)
+ 	mlxplat_led = &mlxplat_xdr_liq_led_data;
+ 	mlxplat_regs_io = &mlxplat_default_ng_regs_io_data;
+ 	mlxplat_fan = &mlxplat_xdr_fan_data;
+-	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_set_type2); i++)
+-		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_set_type2[i];
++	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_pwr_cycle_set_type3); i++)
++		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_pwr_cycle_set_type3[i];
+ 	mlxplat_i2c = &mlxplat_mlxcpld_i2c_ng_data;
+ 	mlxplat_regmap_config = &mlxplat_mlxcpld_regmap_config_ng400;
+ 
+@@ -10223,8 +10291,8 @@ static int __init mlxplat_dmi_l1_scale_out_switch_matched(const struct dmi_syste
+ 		mlxplat_fan = &mlxplat_l1_scale_out_fan_data;
+ 	}
+ 	mlxplat_regs_io = &mlxplat_l1_scale_out_regs_io_data;
+-	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_set_type3); i++)
+-		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_set_type3[i];
++	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_pwr_cycle_set_type3); i++)
++		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_pwr_cycle_set_type3[i];
+ 	mlxplat_i2c = &mlxplat_mlxcpld_i2c_ng_data;
+ 	mlxplat_regmap_config = &mlxplat_mlxcpld_regmap_config_l1_scale_out_switch;
+ 	mlxplat_spi = rack_switch_switch_spi_board_info;
+@@ -10588,7 +10656,8 @@ static int mlxplat_mlxcpld_check_wd_capability(void *regmap)
+ 
+ 	if (!(regval & ~MLXPLAT_CPLD_WD_CPBLTY_MASK)) {
+ 		for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_set_type3); i++) {
+-			if (mlxplat_wd_data[i])
++			if (mlxplat_wd_data[i] &&
++			    mlxplat_wd_data[i]->version != MLX_WDT_TYPE3)
+ 				mlxplat_wd_data[i] =
+ 					&mlxplat_mlxcpld_wd_set_type3[i];
+ 		}
+-- 
+2.47.3
+
