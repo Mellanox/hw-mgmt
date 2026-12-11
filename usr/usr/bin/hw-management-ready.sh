@@ -17,7 +17,7 @@ log_redirect_std_to_syslog
 [ -f "$sku_file" ] && product_sku=$(< $sku_file) || product_sku="Unknown"
 
 if systemctl is-active --quiet hw-management; then
-        logger -t hw-management -p daemon.warning "HW management service is already active, skipping start sequence."
+        logger -t hw-management -p daemon.error "HW management service is already active."
         exit 1
 fi
 
