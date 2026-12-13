@@ -657,6 +657,11 @@ class TestRunner:
                 'cwd': self.tests_dir
             },
             {
+                'name': 'Pytest: systemd units stay up for SONiC (Bug 5499684)',
+                'cmd': [sys.executable, '-m', 'pytest', 'offline/test_hw_management_systemd_units.py', '--tb=short'],
+                'cwd': self.tests_dir
+            },
+            {
                 'name': 'Pytest: labels_ready indicator',
                 'cmd': [sys.executable, '-m', 'pytest', 'offline/test_hw_management_labels_ready.py', '--tb=short'],
                 'cwd': self.tests_dir
