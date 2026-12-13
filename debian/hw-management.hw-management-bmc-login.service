@@ -32,6 +32,13 @@ StartLimitIntervalSec=0
 # oneshot holds it until the script exits, which can take minutes while the BMC
 # boots. As a simple service the start completes once the script runs.
 Type=simple
+# Stay active once the script has exited successfully, whether it logged in or
+# found nothing to log in to. SONiC's system health monitor counts every
+# inactive unit that multi-user.target wants as down, unless it is a oneshot,
+# and holds SYSTEM_READY back until it gives up waiting for it. A failed login
+# still leaves the unit failed. Starts of a unit that remains active do nothing,
+# so whatever has to run the login again restarts it.
+RemainAfterExit=yes
 ExecStart=/usr/bin/hw-management-bmc-login.sh
 # The script waits for the usb0 address for up to its own ADDRESS_TIMEOUT, then
 # for the BMC to serve Redfish for up to REDFISH_TIMEOUT, and then retries the
