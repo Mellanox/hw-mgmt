@@ -29,18 +29,25 @@ function absv(x)
 }
 
 # Resolution of a reading from its decimals: "3.000" is 1, "1.200" 0.1.
-function step(s,    d, r)
+function step(s, bin,    d, n, r, f)
 {
 	if (s !~ /\./)
 		return 1
 	d = s
 	sub(/^[^.]*\./, "", d)
 	sub(/0+$/, "", d)
+	n = length(d)
 	r = 1
 	while (length(d) > 0) {
 		r /= 10
 		d = substr(d, 2)
 	}
+	# PMBus linear readings come in binary steps, 0.125 A is one step
+	# of 1/8 A, not of 1 mA.
+	if (bin && n >= 3)
+		for (f = 8; f <= 16; f *= 2)
+			if (absv(s * f - int(s * f + 0.5)) < 1e-9)
+				return 1 / f
 	return r
 }
 
@@ -317,8 +324,8 @@ function pvi_end(    i, j, s, key, kx, chip, r, v, cur, p, vi, d, m, ok, idle, b
 			# Chips round or truncate to whole W and A at light load
 			# and power and current are read one after the other,
 			# allow a step of each reading on top of the tolerance.
-			slack = step(q[s, chip, r, "power"]) + absv(v) * step(q[s, chip, r, "curr"]) \
-				+ absv(cur) * step(q[s, chip, vr, "in"])
+			slack = step(q[s, chip, r, "power"], 1) + absv(v) * step(q[s, chip, r, "curr"], 1) \
+				+ absv(cur) * step(q[s, chip, vr, "in"], 0)
 			if (absv(p - vi) * 100 > tol * m + slack * 100) {
 				bad++
 				detail = d sprintf(", off by %.1f%%", absv(p - vi) * 100 / m)

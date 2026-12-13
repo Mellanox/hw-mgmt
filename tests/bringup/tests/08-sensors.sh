@@ -6,7 +6,7 @@
 #
 # Config: SENSORS_TEMP_WARN, SENSORS_TEMP_FAIL, SENSORS_PVI_TOL_PCT,
 #         SENSORS_PVI_MIN_W, SENSORS_SAMPLES, SENSORS_EXTRA_CHIPS,
-#         SENSORS_BOUNDS, SENSORS_IGNORE, I2C_DEVICES (hwmon flag)
+#         SENSORS_BOUNDS, SENSORS_IGNORE, SENSORS_CONFIG, I2C_DEVICES (hwmon flag)
 
 TAB=$(printf '\t')
 
@@ -59,7 +59,11 @@ collect()
 	: > "$BU_TMP/all"
 	while [ "$k" -le "$SENSORS_SAMPLES" ]; do
 		[ "$k" -gt 1 ] && sleep 1
-		sensors -u > "$BU_TMP/raw.$k" 2> "$BU_TMP/err.$k"
+		if [ -n "$SENSORS_CONF" ]; then
+			sensors -c "$SENSORS_CONF" -u > "$BU_TMP/raw.$k" 2> "$BU_TMP/err.$k"
+		else
+			sensors -u > "$BU_TMP/raw.$k" 2> "$BU_TMP/err.$k"
+		fi
 		sensors_awk -v mode=parse "$BU_TMP/raw.$k" > "$BU_TMP/parsed.$k"
 		if [ -s "$BU_TMP/absent" ]; then
 			grep -v -F -f "$BU_TMP/absent" "$BU_TMP/parsed.$k" > "$BU_TMP/rows.$k"
@@ -135,6 +139,17 @@ run_test()
 	glob_rows "$SENSORS_IGNORE" > "$BU_TMP/ignore"
 	glob_rows "$SENSORS_BOUNDS" > "$BU_TMP/bounds"
 	absent_chips > "$BU_TMP/absent"
+
+	bu_section "sensors config"
+	SENSORS_CONF=""
+	if [ -z "$SENSORS_CONFIG" ]; then
+		bu_info "default sensors config"
+	elif [ -r "$SENSORS_CONFIG" ]; then
+		SENSORS_CONF=$SENSORS_CONFIG
+		bu_info "sensors -c $SENSORS_CONFIG ($(readlink -f "$SENSORS_CONFIG"))"
+	else
+		bu_warn "no $SENSORS_CONFIG, default sensors config"
+	fi
 
 	collect
 	if [ ! -s "$BU_TMP/parsed.1" ]; then

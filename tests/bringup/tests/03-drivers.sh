@@ -38,7 +38,7 @@ check_modules()
 
 check_platform_devices()
 {
-	local glob spec d drv found
+	local glob spec d drv mod found
 
 	bu_section "Platform devices"
 	bu_rows "$PLATFORM_DRIVERS" > "$BU_TMP/pdev"
@@ -49,8 +49,10 @@ check_platform_devices()
 			[ -e "$d" ] || continue
 			found=1
 			drv=$(bu_driver_of "$d")
+			mod=''
+			[ -e "$d/driver/module" ] && mod=" (module $(basename "$(readlink "$d/driver/module")"))"
 			if bu_match "$drv" "$spec"; then
-				bu_pass "$(basename "$d") bound to ${drv:-no driver}"
+				bu_pass "$(basename "$d") bound to ${drv:-no driver}$mod"
 			else
 				bu_fail "$(basename "$d") bound to '${drv:-no driver}', expected $(bu_spec_desc "$spec")"
 			fi

@@ -92,7 +92,7 @@ DMI product name.
 | 05 | logs | errors and warnings of the current boot in dmesg, journal and syslog |
 | 06 | i2c_topology | native controllers and mux channels at the expected bus numbers |
 | 07 | i2c_devices | every I2C device at its bus and address with the right driver, hwmon, readable EEPROMs; devices without a kernel driver probed with `i2cget` |
-| 08 | sensors | `sensors` errors, expected chips, alarms, limits, bounds, temperatures, P = V x I |
+| 08 | sensors | `sensors` errors, expected chips, alarms, limits, bounds, temperatures, P = V x I, with the hw-management lm-sensors config |
 | 09 | ui_tree | `ui/` label tree: no dangling links, every label of `lm_sensors_labels` present |
 | 10 | cpld | CPLD count, versions from `system/cpld` and per CPLD attributes |
 | 11 | asic_count | switch ASICs on PCIe, `config/asic_num`, `asicN_pci_bus_id` |
@@ -105,7 +105,7 @@ DMI product name.
 | 18 | asic_map | ASIC N is the one with geographical address N-1 (`flint -d /dev/mst/<dev> q full`, devices from `mst status`); it must be at `config/asicN_pci_bus_id` and `ASIC_PCI_ORDER` |
 | 19 | fru_eeprom | parsed fields of the other board FRU EEPROMs (`eeprom/swb_data`, ...), named by their board |
 | 20 | mgmt_eth | per management port: unicast and unique MAC (optionally an ONIE one, or one of the MACs `amd_xgbe_config_mac.sh` programs in the MAC EEPROM), link, speed, duplex, `ethtool -i`, IPv4 address, ping of the gateway or hosts, error counters growing during the test |
-| 21 | bmc_usb | with a BMC: `usb0` driver and USB gadget id, up with carrier, IPv4 address, ping of the BMC (X.X.X.1 as hw-management, or `BMC_IP`), Redfish service root (`curl`), error counters |
+| 21 | bmc_usb | with a BMC: `usb0` driver and USB gadget id, waits up to `BMC_USB_WAIT` s for `hw-management-ifupdown@usb0` after boot, up with carrier, IPv4 address, ping of the BMC (X.X.X.1 as hw-management, or `BMC_IP`), Redfish service root (`curl`), error counters |
 
 A test is disabled in the config with `TEST_<ID>=0` (e.g. `TEST_ASIC_FW=0`) or
 by listing it in `TESTS_DISABLED`. `-t` runs a test even when disabled.
@@ -445,7 +445,14 @@ tools/gen-platform-config.py --i2c Belmont_I2C_Devices_SW_REV01.xlsx \
   template differs in the product and platform names and SYS_DISPLAY
   (`NVL_SW_NPO`). Its `platform.conf` sources the N6350_LD one, so the
   open points of N6350_LD apply to both.
-- Same as N6100_LD, to confirm: mux channels 1-67, jc42 on I2C2, MGMT CPLD
-  472, management port MACs in the MAC EEPROM at offsets 77 and 83.
+- First unit (full stage): the hardware matches the config. Mux channels
+  1-67, jc42 on I2C2, MGMT CPLD 472, MAC EEPROM offsets 77 and 83 as on
+  N6100_LD; switch board CPLD PN 600 v0.2, ASIC at 02:00.0 (x2 Gen3), PSU
+  at 7/0x59 with its EEPROM as `psu1_info`. Its ONIE EEPROM held N6100_LD
+  content, its switch board FRU EEPROM was blank, its BIOS (01.01.030)
+  reported the Rosalind BOM string and its ASIC had an engineering firmware
+  (41_2020_7002-010). Its platform driver is `nvsw_host_nvl6`, not the
+  `nvsw_host_l1` of N6100_LD; test 03 names the module of each platform
+  driver.
 - Not in any document (`TODO` in `platform.conf`): system part number and
-  switch board serial formats, switch board CPLD part number, SSD model.
+  switch board serial formats.

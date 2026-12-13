@@ -5,7 +5,7 @@
 # DESC: BMC connectivity over USB: usb0 gadget, link, IPv4 address, ping and Redfish service root
 #
 # Config: BMC_PRESENT, BMC_USB_IFACE, BMC_USB_DRIVER, BMC_USB_ID, BMC_IP, BMC_PING_COUNT,
-#         BMC_REDFISH
+#         BMC_REDFISH, BMC_USB_WAIT
 #
 # Without BMC_IP the BMC is X.X.X.1 of the usb0 address, as for the
 # hw-management Redfish login.
@@ -32,6 +32,34 @@ check_device()
 		bu_fail "$1: USB device $id, expected $(bu_spec_desc "$BMC_USB_ID")"
 	fi
 	bu_info "$1: USB speed $(bu_read "$usb/speed" 2>/dev/null) Mb/s"
+}
+
+configured()
+{
+	bu_net_up "$1" && [ -n "$(bu_net_ipv4 "$1")" ]
+}
+
+# hw-management-ifupdown@<interface> configures the interface after
+# networking.service, which can take a minute or more after boot (DHCP
+# timeouts on ports without link). Wait for it unless it has already run.
+wait_ifupdown()
+{
+	local i=$1 unit="hw-management-ifupdown@$1.service" n=0 load='' state=''
+
+	configured "$i" && return 0
+	bu_info "$i: not configured yet, waiting up to ${BMC_USB_WAIT}s for $unit"
+	while [ "$n" -lt "$BMC_USB_WAIT" ]; do
+		if bu_have systemctl; then
+			load=$(systemctl show -p LoadState --value "$unit" 2>/dev/null)
+			state=$(systemctl show -p ActiveState --value "$unit" 2>/dev/null)
+			[ "$load" = loaded ] || break
+			case $state in active|failed) break ;; esac
+		fi
+		sleep 1
+		n=$((n + 1))
+		configured "$i" && break
+	done
+	bu_info "$i: after ${n}s${state:+, $unit $state}"
 }
 
 check_link()
@@ -88,8 +116,9 @@ run_test()
 		bu_fail "no network interface $i towards the BMC"
 		return
 	fi
-	before=$(bu_net_errors "$i")
 	check_device "$i"
+	wait_ifupdown "$i"
+	before=$(bu_net_errors "$i")
 	check_link "$i" || return
 
 	bu_section "BMC address"
