@@ -269,10 +269,11 @@ def test_every_helper_the_login_calls_exists():
     assert not missing
 
 
-def _login_guard(sku, login_is_active, tmp_path):
-    """Run start_bmc_login_if_needed against a stubbed systemctl. Any call other
-    than the two expected ones - above all a start of hw-management.service -
-    shows up as UNEXPECTED."""
+def _login_guard(sku, login_state, tmp_path):
+    """Run start_bmc_login_if_needed against a stubbed systemctl that reports
+    login_state as the SubState of the login unit. Any call other than the two
+    expected ones - above all a start of hw-management.service - shows up as
+    UNEXPECTED."""
     driver = tmp_path / "guard-driver.sh"
     driver.write_text(f"""#!/bin/bash
 source {HELPERS}
@@ -281,8 +282,8 @@ log_info() {{ :; }}
 print_function_call() {{ :; }}
 systemctl() {{
     case "$*" in
-        "is-active --quiet hw-management-bmc-login.service") return {0 if login_is_active else 1} ;;
-        "start --no-block hw-management-bmc-login.service") echo STARTED ;;
+        "show --property=SubState --value hw-management-bmc-login.service") echo {login_state} ;;
+        "restart --no-block hw-management-bmc-login.service") echo STARTED ;;
         *) echo "UNEXPECTED: $*" ;;
     esac
 }}
@@ -300,15 +301,22 @@ def test_login_is_started_whatever_state_the_parent_unit_is_in(tmp_path):
     BMC account setup that hw-management.sh used to perform itself; the guard
     therefore does not look at the unit at all, which the stubbed systemctl
     enforces by reporting any other call as UNEXPECTED."""
-    assert _login_guard("HI180", False, tmp_path)
+    assert _login_guard("HI180", "dead", tmp_path)
 
 
 def test_running_login_is_not_started_a_second_time(tmp_path):
-    assert not _login_guard("HI180", True, tmp_path)
+    assert not _login_guard("HI180", "running", tmp_path)
+
+
+@pytest.mark.parametrize("state", ["exited", "failed"])
+def test_finished_login_is_run_again(state, tmp_path):
+    """The unit remains active once a login has exited, where a start would do
+    nothing, so a hw-management start outside systemd restarts it."""
+    assert _login_guard("HI180", state, tmp_path)
 
 
 def test_platform_without_a_bmc_starts_no_login(tmp_path):
-    assert not _login_guard("HI100", False, tmp_path)
+    assert not _login_guard("HI100", "dead", tmp_path)
 
 
 def test_hw_management_is_never_pulled_in_by_the_login():
@@ -324,6 +332,26 @@ def test_hw_management_is_never_pulled_in_by_the_login():
     assert "PartOf=hw-management.service" in unit
     assert "hw-management.service" not in guard[:guard.index("}")]
     assert "--no-block" in guard
+
+
+def test_finished_login_keeps_the_unit_active():
+    """SONiC's system health monitor counts every inactive unit that
+    multi-user.target wants as down, unless it is a oneshot, which would hold up
+    boot, and holds SYSTEM_READY back for it. The login exits as soon as it is
+    done, or at once where it has nothing to do, so the unit has to remain
+    active, and everything that runs the login again has to restart it."""
+    unit = LOGIN_UNIT.read_text()
+    ifupdown_unit = (ROOT / "debian" / "hw-management-ifupdown@.service").read_text()
+    helpers = HELPERS.read_text()
+    guard = helpers[helpers.index("start_bmc_login_if_needed()"):]
+    guard = guard[:guard.index("\n}\n")]
+
+    assert "WantedBy=multi-user.target" in unit
+    assert "Type=simple" in unit
+    assert "RemainAfterExit=yes" in unit
+    assert "restart --no-block hw-management-bmc-login.service" in guard
+    assert "start --no-block" not in guard.replace("restart --no-block", "")
+    assert "--no-block restart hw-management-bmc-login.service" in ifupdown_unit
 
 
 def test_repeated_starts_of_hw_management_are_never_refused():

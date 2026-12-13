@@ -444,14 +444,18 @@ check_host_usb0_managed_by_nos()
 # second time. --no-block because during the ExecStart of hw-management.service
 # the login is ordered after the very unit we are running under, so a blocking
 # start would wait for its own caller.
+#
+# The login unit remains active once its script has exited, so it is left alone
+# only while the script is still running, and restarted otherwise: a start would
+# do nothing to a unit that remains active after an earlier login.
 start_bmc_login_if_needed()
 {
     print_function_call "$0" "${FUNCNAME[0]}" "entering..."
     check_bmc_is_supported || return 0
-    systemctl is-active --quiet hw-management-bmc-login.service 2>/dev/null && return 0
+    [ "$(systemctl show --property=SubState --value hw-management-bmc-login.service 2>/dev/null)" = "running" ] && return 0
 
     log_info "Starting BMC Redfish login"
-    systemctl start --no-block hw-management-bmc-login.service 2>/dev/null
+    systemctl restart --no-block hw-management-bmc-login.service 2>/dev/null
 }
 
 # This function create or cleans sysfs monitor helper files.
