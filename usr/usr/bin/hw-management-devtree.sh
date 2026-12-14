@@ -203,6 +203,22 @@ declare -A msn4700_msn4600_alternatives=(["max11603_0"]="max11603 0x6d 5 swb_a2d
 					 ["mp2975_6"]="mp2975 0x6e 5 voltmon7" \
 					 ["24c32_0"]="24c32 0x51 8 vpd_info")
 
+# SN4700-A1 (HI202). The two R0 slots in S*RaRaRaR0RaR0Ra stay empty, so the
+# voltmon name counts only stuffed regulators. The lookup key is still the BOM
+# slot: mp2975_4 / xdpe12284_4 is voltmon4 at 0x6a, and _6 is voltmon5 at 0x6e.
+declare -A sn4700a1_alternatives=(["max11603_0"]="max11603 0x6d 5 swb_a2d" \
+					 ["xdpe12284_0"]="xdpe12284 0x62 5 voltmon1" \
+					 ["xdpe12284_1"]="xdpe12284 0x64 5 voltmon2" \
+					 ["xdpe12284_2"]="xdpe12284 0x66 5 voltmon3" \
+					 ["xdpe12284_4"]="xdpe12284 0x6a 5 voltmon4" \
+					 ["xdpe12284_6"]="xdpe12284 0x6e 5 voltmon5" \
+					 ["mp2975_0"]="mp2975 0x62 5 voltmon1" \
+					 ["mp2975_1"]="mp2975 0x64 5 voltmon2" \
+					 ["mp2975_2"]="mp2975 0x66 5 voltmon3" \
+					 ["mp2975_4"]="mp2975 0x6a 5 voltmon4" \
+					 ["mp2975_6"]="mp2975 0x6e 5 voltmon5" \
+					 ["24c32_0"]="24c32 0x51 8 vpd_info")
+
 declare -A mqm97xx_alternatives=( \
 	["mp2975_0"]="mp2975 0x62 5 voltmon1" \
 	["mp2888_1"]="mp2888 0x66 5 voltmon3" \
@@ -1127,8 +1143,8 @@ devtr_check_supported_system_init_alternatives()
 				done
 				;;
 			HI202)	# MSN4700-A1, SN4700 switch board with AMD V3000 COMEX
-				for key in "${!msn4700_msn4600_alternatives[@]}"; do
-					swb_alternatives["$key"]="${msn4700_msn4600_alternatives["$key"]}"
+				for key in "${!sn4700a1_alternatives[@]}"; do
+					swb_alternatives["$key"]="${sn4700a1_alternatives["$key"]}"
 				done
 				for key in "${!port_type0_alternatives[@]}"; do
 					port_alternatives["$key"]="${port_type0_alternatives["$key"]}"

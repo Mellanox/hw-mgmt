@@ -1610,7 +1610,7 @@ msn4700a1_specific()
 		devtr_check_smbios_device_description "$system_ver_str" "0" ""
 	fi
 	lm_sensors_config="$lm_sensors_configs_path/sn4700a1_sensors.conf"
-	thermal_control_config="$thermal_control_configs_path/tc_config_msn4700_mps.json"
+	thermal_control_config="$thermal_control_configs_path/tc_config_sn4700a1.json"
 
 	max_tachos=12
 	minimal_unsupported=1
