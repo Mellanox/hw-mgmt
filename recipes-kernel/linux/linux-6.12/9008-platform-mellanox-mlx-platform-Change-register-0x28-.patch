@@ -7,6 +7,7 @@ Subject: [PATCH 37/40] platform: mellanox: mlx-platform: Change register 0x28
 Register 0x28 was repurposed on new systems. Change its name
 to correctly reflect the new functionality.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Felix Radensky <fradensky@nvidia.com>
 Reviewed-by: Vadim Pasternak <vadimp@nvidia.com>
 ---

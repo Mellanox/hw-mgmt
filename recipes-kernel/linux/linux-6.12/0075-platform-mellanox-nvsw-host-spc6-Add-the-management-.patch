@@ -8,6 +8,7 @@ Expose the CPU management PHY reset bits of register 0x2517 as
 "sgmii_phy2_reset" (eth0, bit 5) and "sgmii_phy_reset" (eth1, bit 4)
 in the SPC6 and SN6600 register tables.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Nadav Hugi <nhugi@nvidia.com>
 ---
  drivers/platform/mellanox/nvsw-host-spc6.c | 24 ++++++++++++++++++++++

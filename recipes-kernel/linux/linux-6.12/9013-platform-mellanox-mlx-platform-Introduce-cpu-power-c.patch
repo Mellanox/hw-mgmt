@@ -10,6 +10,7 @@ For GB and XDR systems:
  - Use cpu power cycle as the default watchdog action on XDR
    and L1 systems, with the type3 watchdog.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Ciju Rajan K <crajank@nvidia.com>
 ---
  drivers/platform/mellanox/mlx-platform.c | 91 +++++++++++++++++++++---
