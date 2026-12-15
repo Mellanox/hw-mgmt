@@ -6,6 +6,8 @@ Subject: [PATCH 0550/0797] crypto: tegra - Disable softirqs before finalizing re
 Softirqs must be disabled when calling the finalization fucntion on
 a request.
 
+commit 2aeec9af775fb53aa086419b953302c6f4ad4984 upstream.
+
 Reported-by: Guangwu Zhang <guazhang@redhat.com>
 Fixes: 0880bb3b00c8 ("crypto: tegra - Add Tegra Security Engine driver")
 Signed-off-by: Herbert Xu <herbert@gondor.apana.org.au>

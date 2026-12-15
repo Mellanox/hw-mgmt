@@ -5,6 +5,8 @@ Subject: [PATCH 0328/0797] dt-bindings: arm: tegra: Add Xiaomi Mi Pad (A0101)
 
 Add a compatible for the Xiaomi Mi Pad (A0101) tablet.
 
+commit 669c71f6c6b0034f918430a2fdcf577683d31db6 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Acked-by: Rob Herring (Arm) <robh@kernel.org>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

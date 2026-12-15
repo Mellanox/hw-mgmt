@@ -5,6 +5,8 @@ Subject: [PATCH 0681/0797] gpio: tegra186: Enable GTE for Tegra264
 
 Set has_gte flag to enable GTE for Tegra264 AON pins.
 
+commit 822878aa1737c6c9573e05c5cd501b679cf5ea1c upstream.
+
 Signed-off-by: Suneel Garapati <suneelg@nvidia.com>
 Reviewed-by: Jon Hunter <jonathanh@nvidia.com>
 Link: https://patch.msgid.link/20260521012031.2003914-1-suneelg@nvidia.com

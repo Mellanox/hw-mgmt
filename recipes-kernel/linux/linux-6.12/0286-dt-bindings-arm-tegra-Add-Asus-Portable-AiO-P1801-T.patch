@@ -5,6 +5,8 @@ Subject: [PATCH 0286/0797] dt-bindings: arm: tegra: Add Asus Portable AiO P1801-
 
 Add a compatible for the Asus Portable AiO P1801-T.
 
+commit ad8247beb4c45acd29ded24c8e956bb96ece84d6 upstream.
+
 Signed-off-by: Maxim Schwalm <maxim.schwalm@gmail.com>
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Acked-by: Rob Herring (Arm) <robh@kernel.org>

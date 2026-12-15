@@ -11,6 +11,9 @@ unchanged.
 
 Upstream-commit: db856f1c9ba4
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Jonas Chen <yung-chi.chen@mediatek.com>
+
 diff --git a/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.c b/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.c
 index 54301fbba..f34fe684c 100644
 --- a/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.c

@@ -5,6 +5,8 @@ Subject: [PATCH 0391/0797] dt-bindings: arm: tegra: Document Jetson Nano Devkits
 
 Add compatibles for the Tegra210 Jetson Nano Developer Kits
 
+commit ccec1069246ad121c1cbb6494d75140d512a9b5b upstream.
+
 Signed-off-by: Aaron Kling <webgeek1234@gmail.com>
 Acked-by: Conor Dooley <conor.dooley@microchip.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

@@ -10,6 +10,9 @@ itself is not present here.
 
 Upstream-commit: 9ab94a32af70
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Javen Xu <javen_xu@realsil.com.cn>
+
 diff --git a/drivers/net/ethernet/realtek/r8169_main.c b/drivers/net/ethernet/realtek/r8169_main.c
 index 1bf2c6a..0489abc 100644
 --- a/drivers/net/ethernet/realtek/r8169_main.c

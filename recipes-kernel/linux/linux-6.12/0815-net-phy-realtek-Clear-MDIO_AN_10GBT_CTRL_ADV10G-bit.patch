@@ -8,6 +8,9 @@ Backport of upstream 510a283f4d12 onto Linux 6.12.94.
 
 Upstream-commit: 510a283f4d12
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Jan Klos <honza.klos@gmail.com>
+
 diff --git a/drivers/net/phy/realtek.c b/drivers/net/phy/realtek.c
 index bcae9ad6a..534c76877 100644
 --- a/drivers/net/phy/realtek.c

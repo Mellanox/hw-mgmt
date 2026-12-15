@@ -1,4 +1,5 @@
 From: Michael Shych <michaelsh@nvidia.com>
+Date: Tue, 15 Dec 2026 15:06:12 +0200
 Subject: [PATCH] platform: mellanox: mlx-platform: Fix SW reboot reset cause
  on systems with V3000 COM-Express board
 
@@ -25,6 +26,7 @@ the reset cause the same way. Keep the affected systems in a SKU list,
 so that further systems adopting the board are added in one place, and
 re-point 'reset_sw_reset' to RESET_CAUSE bit 4 for them.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Michael Shych <michaelsh@nvidia.com>
 ---
  drivers/platform/mellanox/mlx-platform.c | 48 ++++++++++++++++++++++++++++++++

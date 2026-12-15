@@ -18,6 +18,8 @@ e8014b2c83f5 soc/tegra: pmc: Add IO pads for Tegra264
 
 The syscore resume path keeps the Linux 6.12 wake-event handler.
 
+Signed-off-by: Thierry Reding <treding@nvidia.com>
+
 ---
 diff --git a/drivers/soc/tegra/pmc.c b/drivers/soc/tegra/pmc.c
 index 1d7af4ab5..b2388dd0d 100644

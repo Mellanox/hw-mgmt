@@ -5,6 +5,8 @@ Subject: [PATCH 0133/0797] ASoC: tegra: tegra_wm8903: use inclusive language for
 
 In SND_SOC_DAIFMT_CBx_CFx, M/S are no longer used. use P/C.
 
+commit b15ea10972a1b4db23f7495003fccc6fe59e44bd upstream.
+
 Signed-off-by: Kuninori Morimoto <kuninori.morimoto.gx@renesas.com>
 Link: https://patch.msgid.link/87v7sxa3lm.wl-kuninori.morimoto.gx@renesas.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

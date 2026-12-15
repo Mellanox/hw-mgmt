@@ -5,6 +5,8 @@ Subject: [PATCH 0581/0797] ARM: tegra: Add SOCTHERM support on Tegra114
 
 Add SOCTHERM and thermal zones nodes into common Tegra 4 device tree.
 
+commit 4fba78552c9367fd27fb9fbc492e20212bff4735 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

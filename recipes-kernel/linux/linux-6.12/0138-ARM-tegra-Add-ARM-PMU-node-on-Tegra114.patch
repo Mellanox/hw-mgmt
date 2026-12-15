@@ -5,6 +5,8 @@ Subject: [PATCH 0138/0797] ARM: tegra: Add ARM PMU node on Tegra114
 
 Add ARM PMU node for Tegra114 like it is done for Tegra30 and Tegra124.
 
+commit 645b331b308d229ef6f6d61f0bf943946f91e7ae upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Link: https://lore.kernel.org/r/20250226105615.61087-4-clamor95@gmail.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>

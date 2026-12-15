@@ -8,6 +8,9 @@ onto Linux 6.12.94.
 
 Upstream-commit: fb3a7aedeb8f
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Abhishek Sahu <abhsahu@nvidia.com>
+
 diff --git a/drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3.c b/drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3.c
 index a8680f1cf..33e31d328 100644
 --- a/drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3.c

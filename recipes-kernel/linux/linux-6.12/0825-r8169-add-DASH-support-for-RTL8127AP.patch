@@ -11,6 +11,9 @@ carried. The RTL_DASH_25_BP start/stop helpers come from b11bff90f2ad.
 
 Upstream-commit: 3259d2cf9427
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Javen Xu <javen_xu@realsil.com.cn>
+
 diff --git a/drivers/net/ethernet/realtek/r8169_main.c b/drivers/net/ethernet/realtek/r8169_main.c
 index 9784d10..1bf2c6a 100644
 --- a/drivers/net/ethernet/realtek/r8169_main.c

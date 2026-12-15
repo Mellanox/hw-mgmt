@@ -8,6 +8,9 @@ onto Linux 6.12.94. The patch applies unchanged.
 
 Upstream-commit: 3f53d51878b1
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Abhishek Sahu <abhsahu@nvidia.com>
+
 diff --git a/drivers/acpi/arm64/ffh.c b/drivers/acpi/arm64/ffh.c
 index 877edc655..b6f0890e2 100644
 --- a/drivers/acpi/arm64/ffh.c

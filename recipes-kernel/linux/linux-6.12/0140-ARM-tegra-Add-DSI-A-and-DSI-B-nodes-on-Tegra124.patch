@@ -5,6 +5,8 @@ Subject: [PATCH 0140/0797] ARM: tegra: Add DSI-A and DSI-B nodes on Tegra124
 
 Bind DSI devices and MIPI calibration.
 
+commit 97fc9e3c16bee8de89bf39bd118c075d859c1b7d upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Link: https://lore.kernel.org/r/20250226105615.61087-6-clamor95@gmail.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>

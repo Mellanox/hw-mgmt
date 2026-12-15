@@ -5,6 +5,8 @@ Subject: [PATCH 0204/0797] dt-bindings: arm: tegra: Group Tegra30 based ASUS Tra
 
 Group Tegra30 based ASUS Transformers under a common description.
 
+commit cca0fe281687dccb032f84067776a1018ad46e0b upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Link: https://lore.kernel.org/r/20250503102950.32744-2-clamor95@gmail.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>

@@ -6,6 +6,8 @@ Subject: [PATCH 0611/0797] ASoC: tegra: Use dev_err_probe() for regmap init fail
 Use dev_err_probe() for regmap init failures in Tegra audio driver
 probe paths.
 
+commit 4a8fe27e122e5a1bb1896837ed47f99abaa965a0 upstream.
+
 Signed-off-by: Sheetal <sheetal@nvidia.com>
 Link: https://patch.msgid.link/20260401112500.4076861-4-sheetal@nvidia.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

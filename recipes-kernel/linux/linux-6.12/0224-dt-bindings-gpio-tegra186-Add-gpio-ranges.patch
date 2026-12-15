@@ -5,6 +5,8 @@ Subject: [PATCH 0224/0797] dt-bindings: gpio: tegra186: Add gpio-ranges
 
 Add optional gpio-ranges property.
 
+commit 1275c70c4c1ca764cbf9ced01fb4286e4f49747e upstream.
+
 Signed-off-by: Aaron Kling <webgeek1234@gmail.com>
 Reviewed-by: Linus Walleij <linus.walleij@linaro.org>
 Acked-by: Rob Herring (Arm) <robh@kernel.org>

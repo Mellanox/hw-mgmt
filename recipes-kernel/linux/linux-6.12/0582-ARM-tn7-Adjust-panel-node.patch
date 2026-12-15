@@ -5,6 +5,8 @@ Subject: [PATCH 0582/0797] ARM: tn7: Adjust panel node
 
 Adjust panel node in Tegra Note 7 according to the updated schema.
 
+commit 6369fd1d0e69b17664b553bd45c3d03d1cdcd214 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

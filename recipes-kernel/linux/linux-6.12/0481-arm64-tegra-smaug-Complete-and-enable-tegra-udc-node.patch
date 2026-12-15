@@ -6,6 +6,8 @@ Subject: [PATCH 0481/0797] arm64: tegra: smaug: Complete and enable tegra-udc no
 Complete the missing properties in the tegra-udc node and enable it for
 Smaug.
 
+commit c256740c4b1ff5f3e6cbad48d5d4081849672b76 upstream.
+
 Signed-off-by: Diogo Ivo <diogo.ivo@tecnico.ulisboa.pt>
 Signed-off-by: Thierry Reding <treding@nvidia.com>
 ---

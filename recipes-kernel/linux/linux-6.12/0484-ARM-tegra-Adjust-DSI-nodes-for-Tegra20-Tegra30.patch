@@ -5,6 +5,8 @@ Subject: [PATCH 0484/0797] ARM: tegra: Adjust DSI nodes for Tegra20/Tegra30
 
 Add missing nvidia,mipi-calibrate and cells properties to DSI nodes.
 
+commit 4d93678236678c4b6b0076fd11f4611a22b7e70b upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

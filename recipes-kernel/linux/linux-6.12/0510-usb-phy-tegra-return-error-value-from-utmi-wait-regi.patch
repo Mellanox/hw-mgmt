@@ -5,6 +5,8 @@ Subject: [PATCH 0510/0797] usb: phy: tegra: return error value from utmi_wait_re
 
 Return exact error value from utmi_wait_register during HSIC power on.
 
+commit a7abf50d3bbd8b8e79259e47a2a76953ccd903e3 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>
 Link: https://patch.msgid.link/20260202080526.23487-3-clamor95@gmail.com

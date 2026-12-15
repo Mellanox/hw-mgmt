@@ -12,6 +12,7 @@ On ACPI, those clocks are optional. The transfer clock is the
 clock-frequency property, or 52 MHz when the property is absent.
 Pad selection stays on the device-tree path.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 
 diff --git a/drivers/spi/spi-mt65xx.c b/drivers/spi/spi-mt65xx.c

@@ -5,6 +5,8 @@ Subject: [PATCH 0278/0797] dt-bindings: rtc: tegra: Document Tegra264 RTC
 
 Add the compatible string for the RTC block found on the Tegra264 SoC.
 
+commit 9ef6e3a1c69c5ecbe702c62ac620e5777aadead4 upstream.
+
 Acked-by: Rob Herring (Arm) <robh@kernel.org>
 Link: https://lore.kernel.org/r/20250507143802.1230919-3-thierry.reding@gmail.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>

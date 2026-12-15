@@ -11,6 +11,7 @@ Read firmware properties through device_property_* and
 device_get_match_data(). On ACPI, clock-div defaults to 1 and a
 missing main or dma clock uses the 124.8 MHz firmware parent.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 
 diff --git a/drivers/i2c/busses/i2c-mt65xx.c b/drivers/i2c/busses/i2c-mt65xx.c

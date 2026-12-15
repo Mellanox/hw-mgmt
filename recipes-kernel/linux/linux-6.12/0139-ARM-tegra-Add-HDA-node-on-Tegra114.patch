@@ -5,6 +5,8 @@ Subject: [PATCH 0139/0797] ARM: tegra: Add HDA node on Tegra114
 
 Add HDA device binding.
 
+commit 7f5ac6dd4190e2d27af61abb98b252190aeb9478 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Link: https://lore.kernel.org/r/20250226105615.61087-5-clamor95@gmail.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>

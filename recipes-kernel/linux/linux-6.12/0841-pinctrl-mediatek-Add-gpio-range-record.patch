@@ -8,6 +8,9 @@ onto Linux 6.12.94.
 
 Upstream-commit: e656877f3f96
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Jonas Chen <yung-chi.chen@mediatek.com>
+
 diff --git a/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.h b/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.h
 index 23688ca6d..b013d1c34 100644
 --- a/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.h

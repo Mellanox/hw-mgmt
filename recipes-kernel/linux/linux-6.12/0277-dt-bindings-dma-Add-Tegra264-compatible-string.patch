@@ -6,6 +6,8 @@ Subject: [PATCH 0277/0797] dt-bindings: dma: Add Tegra264 compatible string
 Document the compatible string used for the GPCDMA controller on
 Tegra264.
 
+commit bb8c97571db58e149a820dfca44ba2d960182247 upstream.
+
 Acked-by: Rob Herring (Arm) <robh@kernel.org>
 Link: https://lore.kernel.org/r/20250507143802.1230919-2-thierry.reding@gmail.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>

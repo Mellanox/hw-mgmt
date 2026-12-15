@@ -23,6 +23,8 @@ void *data and records pmc->wake_status[] instead of calling
 tegra186_pmc_process_wake_events(). The AOWAKE macros still need the
 pmc argument.
 
+Signed-off-by: Thierry Reding <treding@nvidia.com>
+
 ---
 diff --git a/drivers/soc/tegra/pmc.c b/drivers/soc/tegra/pmc.c
 index e91c658ae..fb1b4c52e 100644

@@ -5,6 +5,8 @@ Subject: [PATCH 0115/0797] soc/tegra: Fix spelling error in tegra234_lookup_slav
 
 Fix spelling error in tegra234_lookup_slave_timeout().
 
+commit c475b68155942cc2142aca02f3fc19f6e730f17e upstream.
+
 Signed-off-by: liujing <liujing@cmss.chinamobile.com>
 Link: https://lore.kernel.org/r/20241209055148.3749-1-liujing@cmss.chinamobile.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>

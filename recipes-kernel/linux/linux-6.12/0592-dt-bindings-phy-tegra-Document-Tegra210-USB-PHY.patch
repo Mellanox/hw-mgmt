@@ -5,6 +5,8 @@ Subject: [PATCH 0592/0797] dt-bindings: phy: tegra: Document Tegra210 USB PHY
 
 Add a compatible string for the USB PHY found on Tegra210 SoCs.
 
+commit 99250f7553ea8e09b160ac290f5f22ac986e7c4a upstream.
+
 Acked-by: Rob Herring (Arm) <robh@kernel.org>
 Signed-off-by: Thierry Reding <treding@nvidia.com>
 ---

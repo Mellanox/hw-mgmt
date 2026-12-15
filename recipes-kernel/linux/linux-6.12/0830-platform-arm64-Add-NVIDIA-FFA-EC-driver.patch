@@ -10,6 +10,9 @@ EC_LENOVO_YOGA_C630.
 
 Upstream-commit: 7cb49afcf788
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Abhishek Sahu <abhsahu@nvidia.com>
+
 diff --git a/drivers/platform/arm64/Kconfig b/drivers/platform/arm64/Kconfig
 index f88395ea3..ed02b12fc 100644
 --- a/drivers/platform/arm64/Kconfig

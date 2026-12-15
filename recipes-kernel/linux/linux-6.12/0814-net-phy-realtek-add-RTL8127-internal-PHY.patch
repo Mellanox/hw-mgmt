@@ -8,6 +8,9 @@ The driver still lives in drivers/net/phy/realtek.c.
 
 Upstream-commit: 83d962316128
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: ChunHao Lin <hau@realtek.com>
+
 diff --git a/drivers/net/phy/realtek.c b/drivers/net/phy/realtek.c
 index 8159a81e7..bcae9ad6a 100644
 --- a/drivers/net/phy/realtek.c

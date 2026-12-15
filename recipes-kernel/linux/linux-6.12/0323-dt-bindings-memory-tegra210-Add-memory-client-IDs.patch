@@ -5,6 +5,8 @@ Subject: [PATCH 0323/0797] dt-bindings: memory: tegra210: Add memory client IDs
 
 Each memory client has unique hardware ID, add these IDs.
 
+commit 5f5598d945e2a69f764aa5c2074dad73e23bcfcb upstream.
+
 Signed-off-by: Aaron Kling <webgeek1234@gmail.com>
 Signed-off-by: Krzysztof Kozlowski <krzysztof.kozlowski@linaro.org>
 ---

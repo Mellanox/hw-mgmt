@@ -9,6 +9,9 @@ parameter helper is included because 6.12 does not have it yet.
 
 Upstream-commit: f24f7b2f3af9
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: ChunHao Lin <hau@realtek.com>
+
 diff --git a/drivers/net/ethernet/realtek/r8169.h b/drivers/net/ethernet/realtek/r8169.h
 index be4c96226..fa99cfd93 100644
 --- a/drivers/net/ethernet/realtek/r8169.h

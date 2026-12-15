@@ -11,6 +11,9 @@ and the GICv3 driver includes asm/smp_plat.h.
 
 Upstream-commit: 79ee8302030c
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Shanker Donthineni <sdonthineni@nvidia.com>
+
 diff --git a/arch/arm64/include/asm/smp.h b/arch/arm64/include/asm/smp.h
 index 2510eec02..a16339783 100644
 --- a/arch/arm64/include/asm/smp.h

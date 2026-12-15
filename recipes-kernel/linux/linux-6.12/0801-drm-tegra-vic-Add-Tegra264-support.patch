@@ -11,6 +11,8 @@ Upstream commits:
 fd58cd8974a3 dt-bindings: display: tegra: Add Tegra264 compatible for VIC
 262110be925a drm/tegra: vic: Add Tegra264 support
 
+Signed-off-by: Santosh BS <santoshb@nvidia.com>
+
 ---
 diff --git a/Documentation/devicetree/bindings/display/tegra/nvidia,tegra124-vic.yaml b/Documentation/devicetree/bindings/display/tegra/nvidia,tegra124-vic.yaml
 index 7200095ef..bdf981781 100644

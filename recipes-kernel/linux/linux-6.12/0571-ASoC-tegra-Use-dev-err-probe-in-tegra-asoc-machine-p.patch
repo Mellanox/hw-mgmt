@@ -6,6 +6,8 @@ Subject: [PATCH 0571/0797] ASoC: tegra: Use dev_err_probe() in tegra_asoc_machin
 Log errors in the Tegra ASoC machine driver probe path using
 dev_err_probe().
 
+commit fa11e1cb2b77946c56e690e431193e64a1e06bda upstream.
+
 Signed-off-by: Sheetal <sheetal@nvidia.com>
 Link: https://patch.msgid.link/20260325101437.3059693-14-sheetal@nvidia.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

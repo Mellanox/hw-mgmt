@@ -5,6 +5,8 @@ Subject: [PATCH 0522/0797] ASoC: dt-bindings: nvidia,tegra-audio: document WM896
 
 Add dt-binding for WM8962 CODEC.
 
+commit 79d73f5a0b7a702a19189c1a237ae3728d88de59 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Link: https://patch.msgid.link/20260223065051.13070-4-clamor95@gmail.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

@@ -5,6 +5,8 @@ Subject: [PATCH 0587/0797] ARM: tegra: Add External Memory Controller node on Te
 
 Add External Memory Controller node to the device-tree.
 
+commit 48170e7e39f8b165c2ef2e5056994623a78e3ee8 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

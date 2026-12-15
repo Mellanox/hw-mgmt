@@ -16,6 +16,7 @@ four USB2 and four USB3 lanes).
 The in-flight upstream XUDC series also moves SSPX register offsets into
 SoC data. That change is not included here.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 ---
  drivers/phy/tegra/Makefile            |  1 +

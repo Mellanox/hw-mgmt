@@ -5,6 +5,8 @@ Subject: [PATCH 0607/0797] arm64: tegra: Add Tegra264 GPIO controllers
 
 Add device tree nodes for MAIN, AON and UPHY GPIO controller instances.
 
+commit c70e6bc11d2008fbb19695394b69fd941ab39030 upstream.
+
 Signed-off-by: Prathamesh Shete <pshete@nvidia.com>
 Reviewed-by: Jon Hunter <jonathanh@nvidia.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

@@ -9,6 +9,9 @@ callback lookup takes that lock instead of the later mutex.
 
 Upstream-commit: 285a5ea0f542
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Sudeep Holla <sudeep.holla@arm.com>
+
 diff --git a/drivers/firmware/arm_ffa/driver.c b/drivers/firmware/arm_ffa/driver.c
 index a810915..3ded942 100644
 --- a/drivers/firmware/arm_ffa/driver.c

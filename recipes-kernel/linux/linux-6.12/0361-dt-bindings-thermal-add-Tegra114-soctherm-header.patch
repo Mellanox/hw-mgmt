@@ -5,6 +5,8 @@ Subject: [PATCH 0361/0797] dt-bindings: thermal: add Tegra114 soctherm header
 
 This adds header for the Tegra114 SOCTHERM device tree node.
 
+commit 10e1dcb62a7e874af43e7dfbef13ef8e3a2ad4a9 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Acked-by: Conor Dooley <conor.dooley@microchip.com>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>

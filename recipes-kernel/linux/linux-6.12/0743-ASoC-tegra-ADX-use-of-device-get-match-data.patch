@@ -5,6 +5,8 @@ Subject: [PATCH 0743/0797] ASoC: tegra: ADX: use of_device_get_match_data
 
 Remove open coding of the function to simplify the code.
 
+commit ce3d971735bbcb50c43c670c98fac0bfd20f8304 upstream.
+
 Signed-off-by: Rosen Penev <rosenp@gmail.com>
 Link: https://patch.msgid.link/20260528221928.142511-1-rosenp@gmail.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

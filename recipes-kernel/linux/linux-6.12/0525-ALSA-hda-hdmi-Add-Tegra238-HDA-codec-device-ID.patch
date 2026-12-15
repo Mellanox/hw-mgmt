@@ -5,6 +5,8 @@ Subject: [PATCH 0525/0797] ALSA: hda/hdmi: Add Tegra238 HDA codec device ID
 
 Add Tegra238 HDA codec device in hda_device_id list.
 
+commit 5f4338e5633dc034a81000b2516a78cfb51c601d upstream.
+
 Signed-off-by: Sheetal <sheetal@nvidia.com>
 Link: https://patch.msgid.link/20260302084217.3135982-1-sheetal@nvidia.com
 Signed-off-by: Takashi Iwai <tiwai@suse.de>

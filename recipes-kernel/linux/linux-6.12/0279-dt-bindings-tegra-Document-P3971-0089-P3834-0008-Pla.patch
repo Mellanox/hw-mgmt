@@ -5,6 +5,8 @@ Subject: [PATCH 0279/0797] dt-bindings: tegra: Document P3971-0089+P3834-0008 Pl
 
 This is an engineering reference platform for the Tegra264 SoC.
 
+commit ad83c4cd19b259a69515ae26410bc9cef7b1f938 upstream.
+
 Acked-by: Rob Herring (Arm) <robh@kernel.org>
 Link: https://lore.kernel.org/r/20250507143802.1230919-4-thierry.reding@gmail.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>

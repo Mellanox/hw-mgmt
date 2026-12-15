@@ -5,6 +5,8 @@ Subject: [PATCH 0362/0797] thermal/drivers/tegra: Add Tegra114 specific SOCTHERM
 
 Add Tegra114 specific SOCTHERM driver.
 
+commit 9d522a877b6f1a8a2675826d14d2edaa9712db9a upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>
 Link: https://lore.kernel.org/r/20250828055104.8073-6-clamor95@gmail.com

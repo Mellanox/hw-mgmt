@@ -5,6 +5,8 @@ Subject: [PATCH 0520/0797] ASoC: dt-bindings: nvidia,tegra-audio: document CPCAP
 
 Add dt-binding for CPCAP CODEC.
 
+commit d6b634cbc2eed73497877c95a7807d0f34fa4459 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Link: https://patch.msgid.link/20260223065051.13070-2-clamor95@gmail.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

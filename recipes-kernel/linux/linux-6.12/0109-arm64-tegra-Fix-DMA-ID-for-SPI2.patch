@@ -5,6 +5,8 @@ Subject: [PATCH 0109/0797] arm64: tegra: Fix DMA ID for SPI2
 
 DMA ID for SPI2 is '16'. Update the incorrect value in the devicetree.
 
+commit 346bf459db26325c09ed841fdfd6678de1b1cb3a upstream.
+
 Fixes: bb9667d8187b ("arm64: tegra: Add SPI device tree nodes for Tegra234")
 Signed-off-by: Akhil R <akhilrajeev@nvidia.com>
 Link: https://lore.kernel.org/r/20241206105201.53596-1-akhilrajeev@nvidia.com

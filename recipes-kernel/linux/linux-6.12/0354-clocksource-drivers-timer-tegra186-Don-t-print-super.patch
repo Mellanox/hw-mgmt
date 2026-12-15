@@ -5,6 +5,8 @@ Subject: [PATCH 0354/0797] clocksource/drivers/timer-tegra186: Don't print super
 
 The watchdog core will handle error messages already.
 
+commit 764d0654114b5ce52aafabdb2bf9ccee0e998651 upstream.
+
 Signed-off-by: Wolfram Sang <wsa+renesas@sang-engineering.com>
 Signed-off-by: Daniel Lezcano <daniel.lezcano@linaro.org>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>

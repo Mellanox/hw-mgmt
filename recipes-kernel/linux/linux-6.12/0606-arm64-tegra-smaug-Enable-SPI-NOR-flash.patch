@@ -5,6 +5,8 @@ Subject: [PATCH 0606/0797] arm64: tegra: smaug: Enable SPI-NOR flash
 
 Add support for the SPI-NOR flash found in Pixel C devices.
 
+commit e4722f5510930df0ae2467132f558b90fdc81ee0 upstream.
+
 Signed-off-by: Diogo Ivo <diogo.ivo@tecnico.ulisboa.pt>
 Signed-off-by: Thierry Reding <treding@nvidia.com>
 ---

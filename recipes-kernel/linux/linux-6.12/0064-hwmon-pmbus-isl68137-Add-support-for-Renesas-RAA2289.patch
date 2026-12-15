@@ -16,6 +16,7 @@ plus or minus the per-page DMA tolerance.
 raa_dmpvr2_2rail_nontc is left untouched, so RAA228228 and all other
 existing devices retain their current behavior.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Dawei Liu <dawei.liu.jy@renesas.com>
 Signed-off-by: Vasily Vityukov <vvityukov@nvidia.com>
 ---
