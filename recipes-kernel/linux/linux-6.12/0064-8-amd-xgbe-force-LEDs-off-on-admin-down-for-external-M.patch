@@ -11,6 +11,7 @@ Keep this PHY attached and powered on admin-down and force its LEDs off.
 Restore the LED setting and re-initialise the PHY on the next open. Full
 teardown is still done on device removal.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Ajit Kumar <Ajit.Kumar@amd.com>
 ---
  drivers/net/ethernet/amd/xgbe/xgbe-main.c   |  2 +

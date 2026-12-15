@@ -8,6 +8,7 @@ The eSPI-LPC bridge does not support LPC transactions longer than
 one byte, so all accesses must be performed byte-by-byte.
 This is a downstream temporary patch until HW solution.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Michael Shych <michaelsh@nvidia.com>
 ---
  drivers/i2c/busses/i2c-mlxcpld.c | 94 ++++++++------------------------
