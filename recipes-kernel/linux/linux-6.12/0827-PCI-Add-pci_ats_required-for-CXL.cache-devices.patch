@@ -9,6 +9,9 @@ symbols this helper reads are added beside them.
 
 Upstream-commit: 91561e1dc94b
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Nicolin Chen <nicolinc@nvidia.com>
+
 diff --git a/drivers/pci/ats.c b/drivers/pci/ats.c
 index c331b10..b9345f0 100644
 --- a/drivers/pci/ats.c

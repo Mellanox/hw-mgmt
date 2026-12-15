@@ -5,6 +5,8 @@ Subject: [PATCH 0132/0797] ASoC: tegra: tegra_asoc_machine: use inclusive langua
 
 In SND_SOC_DAIFMT_CBx_CFx, M/S are no longer used. use P/C.
 
+commit 04ea3e0d2e10642f0a0199081e9aa8fd5e1bbea6 upstream.
+
 Signed-off-by: Kuninori Morimoto <kuninori.morimoto.gx@renesas.com>
 Link: https://patch.msgid.link/87wmdda3lp.wl-kuninori.morimoto.gx@renesas.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

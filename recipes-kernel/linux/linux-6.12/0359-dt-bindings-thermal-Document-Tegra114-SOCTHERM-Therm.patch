@@ -5,6 +5,8 @@ Subject: [PATCH 0359/0797] dt-bindings: thermal: Document Tegra114 SOCTHERM Ther
 
 Document SOCTHERM Thermal Management System found in the Tegra 4 SoC.
 
+commit aa0025154855b10b68ada4e60fd99623d51252cc upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Acked-by: Rob Herring (Arm) <robh@kernel.org>
 Link: https://lore.kernel.org/r/20250828055104.8073-3-clamor95@gmail.com

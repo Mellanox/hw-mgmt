@@ -5,6 +5,8 @@ Subject: [PATCH 0593/0797] dt-bindings: memory: Add Tegra210 memory controller b
 
 Document the bindings for the memory controller found on Tegra210 SoCs.
 
+commit 834e6bd48dd440b292d741138a7a87118ae9d95a upstream.
+
 Reviewed-by: Rob Herring (Arm) <robh@kernel.org>
 Signed-off-by: Thierry Reding <treding@nvidia.com>
 ---

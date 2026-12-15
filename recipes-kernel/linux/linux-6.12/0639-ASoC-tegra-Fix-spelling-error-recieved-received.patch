@@ -5,6 +5,8 @@ Subject: [PATCH 0639/0797] ASoC: tegra: Fix spelling error 'recieved' -> 'receiv
 
 Fix typo in comment where 'recieved' should be 'received'.
 
+commit 833011cbe663b4ab49c125e09d02c900b599e13b upstream.
+
 Signed-off-by: Qinghua Zhao <zqh1630@126.com>
 Link: https://patch.msgid.link/20260409135213.16558-1-zqh1630@126.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

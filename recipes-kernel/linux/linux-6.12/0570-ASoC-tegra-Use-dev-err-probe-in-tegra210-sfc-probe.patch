@@ -5,6 +5,8 @@ Subject: [PATCH 0570/0797] ASoC: tegra: Use dev_err_probe() in tegra210_sfc prob
 
 Log errors in the Tegra210 SFC probe path using dev_err_probe().
 
+commit 856ffd8f4aae227dd008e718dbb1cf7d3474a626 upstream.
+
 Signed-off-by: Sheetal <sheetal@nvidia.com>
 Link: https://patch.msgid.link/20260325101437.3059693-13-sheetal@nvidia.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

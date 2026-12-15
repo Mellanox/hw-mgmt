@@ -5,6 +5,8 @@ Subject: [PATCH 0322/0797] dt-bindings: memory: tegra210: emc: Document OPP tabl
 
 These are needed for dynamic frequency scaling of the EMC controller.
 
+commit 550faad18505aac40a1551a5b467e0a63bf2d639 upstream.
+
 Signed-off-by: Aaron Kling <webgeek1234@gmail.com>
 Signed-off-by: Krzysztof Kozlowski <krzysztof.kozlowski@linaro.org>
 ---

@@ -5,6 +5,8 @@ Subject: [PATCH 0296/0797] dt-bindings: thermal: tegra: Document Tegra210B01
 
 Add the compatible string for Tegra210B01 SOC_THERM
 
+commit 1d264d3a198839c7483580acdce17e1015d0ef91 upstream.
+
 Acked-by: Rob Herring (Arm) <robh@kernel.org>
 Signed-off-by: Aaron Kling <webgeek1234@gmail.com>
 Link: https://lore.kernel.org/r/20250720-t210b01-v2-5-9cb209f1edfc@gmail.com

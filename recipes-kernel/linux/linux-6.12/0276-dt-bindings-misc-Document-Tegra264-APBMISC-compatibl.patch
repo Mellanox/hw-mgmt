@@ -3,6 +3,9 @@ From: Thierry Reding <treding@nvidia.com>
 Date: Tue, 6 May 2025 15:31:12 +0200
 Subject: [PATCH 0276/0797] dt-bindings: misc: Document Tegra264 APBMISC compatible
 
+Document the "nvidia,tegra264-misc" compatible string in the Tegra186 misc
+registers device tree binding.
+
 Acked-by: Rob Herring (Arm) <robh@kernel.org>
 Link: https://lore.kernel.org/r/20250506133118.1011777-6-thierry.reding@gmail.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>

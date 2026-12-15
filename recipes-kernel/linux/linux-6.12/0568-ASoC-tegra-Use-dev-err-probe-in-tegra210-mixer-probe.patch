@@ -5,6 +5,8 @@ Subject: [PATCH 0568/0797] ASoC: tegra: Use dev_err_probe() in tegra210_mixer pr
 
 Log errors in the Tegra210 Mixer probe path using dev_err_probe().
 
+commit 3d027d4b93b9423d106d85cc82a084032fd2635d upstream.
+
 Signed-off-by: Sheetal <sheetal@nvidia.com>
 Link: https://patch.msgid.link/20260325101437.3059693-11-sheetal@nvidia.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

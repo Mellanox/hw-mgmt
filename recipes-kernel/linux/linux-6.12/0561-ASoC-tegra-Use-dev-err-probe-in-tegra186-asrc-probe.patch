@@ -5,6 +5,8 @@ Subject: [PATCH 0561/0797] ASoC: tegra: Use dev_err_probe() in tegra186_asrc pro
 
 Log errors in the Tegra186 ASRC probe path using dev_err_probe().
 
+commit 884f3101d1edb2bff463a1a4bae162ab011fe73f upstream.
+
 Signed-off-by: Sheetal <sheetal@nvidia.com>
 Link: https://patch.msgid.link/20260325101437.3059693-2-sheetal@nvidia.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

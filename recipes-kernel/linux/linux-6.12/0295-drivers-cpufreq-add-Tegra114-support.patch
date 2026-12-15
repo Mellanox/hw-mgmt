@@ -5,6 +5,8 @@ Subject: [PATCH 0295/0797] drivers: cpufreq: add Tegra114 support
 
 Tegra114 is fully compatible with existing Tegra124 cpufreq driver.
 
+commit a7ce9ca1aaf93d55e32e915700d0ef9f69a781c9 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Reviewed-by: Thierry Reding <treding@nvidia.com>
 Signed-off-by: Viresh Kumar <viresh.kumar@linaro.org>

@@ -5,6 +5,8 @@ Subject: [PATCH 0419/0797] arm64: tegra: Add ACTMON on Tegra210
 
 This enables the action monitor to facilitate dynamic frequency scaling.
 
+commit 60bb55de5d6ccdf07a9389cb856661753c0f9713 upstream.
+
 Signed-off-by: Aaron Kling <webgeek1234@gmail.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>
 ---

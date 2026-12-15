@@ -5,6 +5,8 @@ Subject: [PATCH 0288/0797] ARM: tegra: chagall: Add embedded controller node
 
 Add embedded controller node to Pegatron Chagall device-tree.
 
+commit 3c2c00572fc3e0b128f75c7ce9c3f70ca457cc3b upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Link: https://lore.kernel.org/r/20250429061803.9581-5-clamor95@gmail.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>

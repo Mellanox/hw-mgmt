@@ -6,6 +6,8 @@ Subject: [PATCH] Bluetooth: btusb: MT7925: Add VID/PID 0e8d/8c38
 Linux 6.12.118 already has VID 0e8d / PID 8c38. Keep the series entry
 by rewriting those same lines.
 
+Signed-off-by: Chris Lu <chris.lu@mediatek.com>
+
 ---
 diff --git a/drivers/bluetooth/btusb.c b/drivers/bluetooth/btusb.c
 --- a/drivers/bluetooth/btusb.c

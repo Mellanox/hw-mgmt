@@ -13,6 +13,8 @@ d51928a36fa4 arm64: tegra: Add Host1x and VIC on Tegra264
 dd3b6f7adcc5 arm64: tegra: Add PWM controllers on Tegra264
 b86eaddf467a arm64: tegra: Add PCIe root ports on Tegra264
 
+Signed-off-by: Thierry Reding <treding@nvidia.com>
+
 ---
 diff --git a/arch/arm64/boot/dts/nvidia/tegra264-p3834.dtsi b/arch/arm64/boot/dts/nvidia/tegra264-p3834.dtsi
 index 7e2c3e66c..58cd81bc3 100644

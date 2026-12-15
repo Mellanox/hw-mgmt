@@ -26,6 +26,7 @@ and CONFIG_TRACEPOINTS=y. Recommended kernel parameters:
   nmi_watchdog=panic sysctl.kernel.hardlockup_all_cpu_backtrace=1
   smp.panic_on_ipistall=300000 log_buf_len=16M
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Andy Roulin <aroulin@nvidia.com>
 Signed-off-by: Michael Shych <michaelsh@nvidia.com>
 ---

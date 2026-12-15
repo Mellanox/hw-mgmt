@@ -5,6 +5,8 @@ Subject: [PATCH 0563/0797] ASoC: tegra: Add error logging in tegra210_adx driver
 
 Log errors in the Tegra210 ADX probe and set_audio_cif paths.
 
+commit 50e51b84a4b38f2dbffe48e16aef5e0568cc14e9 upstream.
+
 Signed-off-by: Sheetal <sheetal@nvidia.com>
 Link: https://patch.msgid.link/20260325101437.3059693-5-sheetal@nvidia.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

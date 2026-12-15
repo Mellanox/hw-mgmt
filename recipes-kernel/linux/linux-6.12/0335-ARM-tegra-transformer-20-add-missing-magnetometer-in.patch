@@ -5,6 +5,8 @@ Subject: [PATCH 0335/0797] ARM: tegra: transformer-20: add missing magnetometer 
 
 Add missing interrupt to magnetometer node.
 
+commit cca41614d15ce2bbc2c661362d3eafe53c9990af upstream.
+
 Tested-by: Winona Schroeer-Smith <wolfizen@wolfizen.net> # ASUS SL101
 Tested-by: Antoni Aloy Torrens <aaloytorrens@gmail.com> # ASUS TF101
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>

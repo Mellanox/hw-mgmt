@@ -9,6 +9,9 @@ that bit set instead of the later hot/cold split.
 
 Upstream-commit: ae1737e7339b
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Heiner Kallweit <hkallweit1@gmail.com>
+
 diff --git a/drivers/net/ethernet/realtek/r8169_main.c b/drivers/net/ethernet/realtek/r8169_main.c
 index ce04576fc..9784d1079 100644
 --- a/drivers/net/ethernet/realtek/r8169_main.c

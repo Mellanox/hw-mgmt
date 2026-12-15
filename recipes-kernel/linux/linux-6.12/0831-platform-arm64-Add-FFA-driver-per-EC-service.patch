@@ -8,6 +8,9 @@ onto Linux 6.12.94. Applies on top of the NVIDIA FFA EC driver.
 
 Upstream-commit: 271c6da3aa3a
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Abhishek Sahu <abhsahu@nvidia.com>
+
 diff --git a/drivers/platform/arm64/nvidia-ffa-ec.c b/drivers/platform/arm64/nvidia-ffa-ec.c
 index 22dd49a13..537e7a51b 100644
 --- a/drivers/platform/arm64/nvidia-ffa-ec.c

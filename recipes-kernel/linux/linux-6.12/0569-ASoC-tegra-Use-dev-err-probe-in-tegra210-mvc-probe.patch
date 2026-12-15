@@ -5,6 +5,8 @@ Subject: [PATCH 0569/0797] ASoC: tegra: Use dev_err_probe() in tegra210_mvc prob
 
 Log errors in the Tegra210 MVC probe path using dev_err_probe().
 
+commit f2067c1dba07e3816c635601a4b21fbc4a44921c upstream.
+
 Signed-off-by: Sheetal <sheetal@nvidia.com>
 Link: https://patch.msgid.link/20260325101437.3059693-12-sheetal@nvidia.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

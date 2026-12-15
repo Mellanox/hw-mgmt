@@ -5,6 +5,8 @@ Subject: [PATCH 0141/0797] ARM: tegra: tf101: Add al3000a illuminance sensor nod
 
 Bind al3000a illuminance sensor found in ASUS TF101
 
+commit 237a868d30e7a744b64479ff98ad86b2e3008943 upstream.
+
 Tested-by: Robert Eckelmann <longnoserob@gmail.com>
 Tested-by: Antoni Aloy Torrens <aaloytorrens@gmail.com>
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>

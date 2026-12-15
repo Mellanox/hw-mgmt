@@ -9,6 +9,8 @@ the match-data change is taken.
 
 Upstream-commit: aca89f1be6bd
 
+Signed-off-by: Daniel Dadap <ddadap@nvidia.com>
+
 ---
  sound/pci/hda/hda_acpi.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)

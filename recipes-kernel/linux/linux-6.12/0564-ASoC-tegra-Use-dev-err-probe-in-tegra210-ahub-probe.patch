@@ -5,6 +5,8 @@ Subject: [PATCH 0564/0797] ASoC: tegra: Use dev_err_probe() in tegra210_ahub pro
 
 Log errors in the Tegra210 AHUB probe path using dev_err_probe().
 
+commit 802d0d6c25b3aecc51c336ba784aedf75c592512 upstream.
+
 Signed-off-by: Sheetal <sheetal@nvidia.com>
 Link: https://patch.msgid.link/20260325101437.3059693-6-sheetal@nvidia.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

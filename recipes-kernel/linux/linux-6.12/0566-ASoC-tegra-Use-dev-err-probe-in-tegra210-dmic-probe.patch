@@ -5,6 +5,8 @@ Subject: [PATCH 0566/0797] ASoC: tegra: Use dev_err_probe() in tegra210_dmic pro
 
 Log errors in the Tegra210 DMIC probe path using dev_err_probe().
 
+commit ca069c3403ec4ffd1cfbc9a5b274bd9e799a0281 upstream.
+
 Signed-off-by: Sheetal <sheetal@nvidia.com>
 Link: https://patch.msgid.link/20260325101437.3059693-8-sheetal@nvidia.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

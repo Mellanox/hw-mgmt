@@ -8,6 +8,9 @@ ARM64_WORKAROUND_BROKEN_AMU_CONSTCNT, and lists Cortex-A725 in
 workaround_amu_constcnt_list. Do not add the 6.12.94 backport, which
 reused ARM64_WORKAROUND_2457168 and would duplicate the Kconfig symbol.
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Beata Michalska <beata.michalska@arm.com>
+
 ---
 diff --git a/arch/arm64/Kconfig b/arch/arm64/Kconfig
 --- a/arch/arm64/Kconfig

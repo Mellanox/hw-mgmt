@@ -5,6 +5,8 @@ Subject: [PATCH 0524/0797] ASoC: dt-bindings: nvidia,tegra-audio-max9808x: docum
 
 Document additional board pins that may be used in routing.
 
+commit 06dba254de95b16e7793224d29daa5195de2e581 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Acked-by: Rob Herring (Arm) <robh@kernel.org>
 Link: https://patch.msgid.link/20260223065051.13070-6-clamor95@gmail.com

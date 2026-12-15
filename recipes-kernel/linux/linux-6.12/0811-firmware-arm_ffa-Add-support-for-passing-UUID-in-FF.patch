@@ -8,6 +8,9 @@ Backport of upstream 910cc1acc9b4 onto Linux 6.12.94.
 
 Upstream-commit: 910cc1acc9b4
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Sudeep Holla <sudeep.holla@arm.com>
+
 diff --git a/drivers/firmware/arm_ffa/driver.c b/drivers/firmware/arm_ffa/driver.c
 index 3b221ba99..d4b762b54 100644
 --- a/drivers/firmware/arm_ffa/driver.c

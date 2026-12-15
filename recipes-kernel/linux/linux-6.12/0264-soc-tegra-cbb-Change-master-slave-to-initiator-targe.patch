@@ -6,6 +6,8 @@ Subject: [PATCH 0264/0797] soc/tegra: cbb: Change master/slave to initiator/targ
 Change usage of 'Master/Slave' to 'Initiator/Target' as per the new
 convention.
 
+commit 9c150799677719bf06e31dfb86b34965e535e3dc upstream.
+
 Signed-off-by: Sumit Gupta <sumitg@nvidia.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>
 ---

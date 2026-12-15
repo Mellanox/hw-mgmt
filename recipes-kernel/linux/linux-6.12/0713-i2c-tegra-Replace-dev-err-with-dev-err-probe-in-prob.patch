@@ -5,6 +5,8 @@ Subject: [PATCH 0713/0797] i2c: tegra: Replace dev_err() with dev_err_probe() in
 
 This simplifies the code while improving log.
 
+commit c2b2bf9989568f9430e1f3dc06f56fd68452a311 upstream.
+
 Signed-off-by: Enrico Zanda <e.zanda1@gmail.com>
 Signed-off-by: Andi Shyti <andi.shyti@kernel.org>
 Link: https://lore.kernel.org/r/20250520194400.341079-3-e.zanda1@gmail.com

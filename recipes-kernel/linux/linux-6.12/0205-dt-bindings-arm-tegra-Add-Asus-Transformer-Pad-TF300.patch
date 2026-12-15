@@ -5,6 +5,8 @@ Subject: [PATCH 0205/0797] dt-bindings: arm: tegra: Add Asus Transformer Pad TF3
 
 Add a compatible for the Asus Transformer Pad TF300TL.
 
+commit 236d4257572f4cd7167ac417701b887d138bed31 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Link: https://lore.kernel.org/r/20250503102950.32744-3-clamor95@gmail.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>

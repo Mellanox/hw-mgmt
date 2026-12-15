@@ -5,6 +5,8 @@ Subject: [PATCH 0688/0797] pinctrl: tegra: Add Tegra238 pinmux driver
 
 Add support for the two pin controllers (MAIN and AON) found on Tegra238.
 
+commit 25cac7292d49f4fc5ee352eff7c8874d1b296380 upstream.
+
 Signed-off-by: Prathamesh Shete <pshete@nvidia.com>
 Reviewed-by: Jon Hunter <jonathanh@nvidia.com>
 Signed-off-by: Linus Walleij <linusw@kernel.org>

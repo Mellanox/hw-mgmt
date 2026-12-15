@@ -3,6 +3,10 @@ From: Thierry Reding <treding@nvidia.com>
 Date: Thu, 10 Jul 2025 01:14:00 +0200
 Subject: [PATCH 0284/0797] arm64: tegra: Add memory controller on Tegra264
 
+Add the memory controller node on Tegra264 with its broadcast and 16 channel
+register regions, its interrupts and a DMA range limited to 40 bits, and the
+external memory controller (EMC) node below it, clocked by the BPMP EMC clock.
+
 Link: https://lore.kernel.org/r/20250709231401.3767130-4-thierry.reding@gmail.com
 Signed-off-by: Thierry Reding <treding@nvidia.com>
 ---

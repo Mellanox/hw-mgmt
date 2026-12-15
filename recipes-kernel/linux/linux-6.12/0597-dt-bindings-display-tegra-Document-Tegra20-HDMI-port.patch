@@ -6,6 +6,8 @@ Subject: [PATCH 0597/0797] dt-bindings: display: tegra: Document Tegra20 HDMI po
 Tegra HDMI can be modeled using an OF graph. Reflect this in the
 bindings.
 
+commit be09645037b43dffb2efe3c1b6c408ce0ed70c1c upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Reviewed-by: Rob Herring (Arm) <robh@kernel.org>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

@@ -5,6 +5,8 @@ Subject: [PATCH 0766/0797] arm64: tegra: Fix CPU1 node unit-address on Tegra264
 
 Fix the unit-address of cpu1 node to match its reg property value.
 
+commit 806a66f926c2b6652aeb88983d01f25081b41a73 upstream.
+
 Fixes: f6d1890e5f4d ("arm64: tegra: Add device tree for Tegra264")
 Signed-off-by: Sumit Gupta <sumitg@nvidia.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

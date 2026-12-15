@@ -5,6 +5,8 @@ Subject: [PATCH 0483/0797] clk: tegra20: Reparent dsi clock to pll_d_out0
 
 Reparent DSI clock to PLLD_OUT0 instead of directly descend from PLLD.
 
+commit f521678d1921e0c1a206fa03a87b318d3e97d89b upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Acked-by: Stephen Boyd <sboyd@kernel.org>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>

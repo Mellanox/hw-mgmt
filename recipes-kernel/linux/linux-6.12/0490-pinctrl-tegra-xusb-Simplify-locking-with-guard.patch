@@ -5,6 +5,8 @@ Subject: [PATCH 0490/0797] pinctrl: tegra-xusb: Simplify locking with guard()
 
 Simplify error handling (less gotos) over locks with guard().
 
+commit 160d686fbf8f9ee5aca85ee27557afb55358edae upstream.
+
 Signed-off-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>
 Signed-off-by: Linus Walleij <linusw@kernel.org>
 ---

@@ -8,6 +8,9 @@ Add XDPE1A2G7C to the supported devices. It has the same dual loop
 topology, PMBus command set and telemetry formats as XDPE1A2G7B, so
 only the device identifiers are needed.
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Vasily Vityukov <vvityukov@nvidia.com>
+
 ---
  drivers/hwmon/pmbus/Kconfig      |   9 +++
  drivers/hwmon/pmbus/Makefile     |   1 +

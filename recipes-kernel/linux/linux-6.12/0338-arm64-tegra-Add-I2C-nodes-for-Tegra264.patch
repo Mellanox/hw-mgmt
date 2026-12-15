@@ -5,6 +5,8 @@ Subject: [PATCH 0338/0797] arm64: tegra: Add I2C nodes for Tegra264
 
 Add I2C nodes for Tegra264.
 
+commit e1899da95f59240ed2d4a51d7a89c8b77c45ff06 upstream.
+
 Signed-off-by: Kartik Rajput <kkartik@nvidia.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>
 ---

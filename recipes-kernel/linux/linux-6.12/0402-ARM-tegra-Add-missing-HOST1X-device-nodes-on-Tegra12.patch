@@ -5,6 +5,8 @@ Subject: [PATCH 0402/0797] ARM: tegra: Add missing HOST1X device nodes on Tegra1
 
 Add nodes for devices on the HOST1X bus: VI, ISP, ISPB, MSENC and TSEC.
 
+commit ad5eb81cbd47dfa1b96484362023be58085230eb upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

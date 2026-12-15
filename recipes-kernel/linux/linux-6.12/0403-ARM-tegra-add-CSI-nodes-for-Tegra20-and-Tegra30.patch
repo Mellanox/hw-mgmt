@@ -5,6 +5,8 @@ Subject: [PATCH 0403/0797] ARM: tegra: add CSI nodes for Tegra20 and Tegra30
 
 Add CSI node to Tegra20 and Tegra30 device trees.
 
+commit 2cf244db791ab26b7be4d50b651a3b6d5d83a9a2 upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

@@ -9,6 +9,8 @@ stays on Host1x8, where that register exists.
 Upstream commit:
 60bca008dd78 gpu: host1x: Add Tegra264 support
 
+Signed-off-by: Santosh BS <santoshb@nvidia.com>
+
 ---
 diff --git a/drivers/gpu/host1x/Makefile b/drivers/gpu/host1x/Makefile
 index fead483af..b684fbf73 100644

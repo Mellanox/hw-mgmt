@@ -5,6 +5,8 @@ Subject: [PATCH 0729/0797] ARM: tegra: tf600t: Configure panel
 
 Configure DSI panel used in ASUS VivoTab TF600T.
 
+commit 2ecff0cda80b9ba0e513620003d156cfef7394df upstream.
+
 Tested-by: Andreas Westman Dorcsak <hedmoo@yahoo.com>
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>

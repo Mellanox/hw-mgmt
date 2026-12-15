@@ -13,6 +13,8 @@ b9a6f48de9a4 pwm: tegra: Parametrize duty and scale field widths
 82dcd68f7246 pwm: tegra: Add support for Tegra264
 b4772201070d dt-bindings: pwm: Document Tegra264 controller
 
+Signed-off-by: Mikko Perttunen <mperttunen@nvidia.com>
+
 ---
 diff --git a/Documentation/devicetree/bindings/pwm/nvidia,tegra20-pwm.yaml b/Documentation/devicetree/bindings/pwm/nvidia,tegra20-pwm.yaml
 index 41cea4979..cb2f36e7b 100644

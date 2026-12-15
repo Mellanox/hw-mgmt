@@ -5,6 +5,8 @@ Subject: [PATCH 0583/0797] ARM: tegra: lg-x3: Add panel and bridge nodes
 
 Add RGB-DSI bridge and panel nodes to LG Optimus 4X and Vu device trees.
 
+commit e045ba8a5684ec7a7821ede67c5f305609d6236c upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>
 ---

@@ -6,6 +6,8 @@ Subject: [PATCH 0197/0797] gpu: host1x: Use for_each_available_child_of_node_sco
 Avoids the need for manual cleanup of_node_put() in early exits
 from the loop.
 
+commit 78184f6e3db16c05ad5933b411faa416bb68ac1e upstream.
+
 Signed-off-by: Jinjie Ruan <ruanjinjie@huawei.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>
 Link: https://lore.kernel.org/r/20240830073824.3539690-1-ruanjinjie@huawei.com

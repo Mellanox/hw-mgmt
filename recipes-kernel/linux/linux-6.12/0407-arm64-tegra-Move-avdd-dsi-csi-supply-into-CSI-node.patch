@@ -5,6 +5,8 @@ Subject: [PATCH 0407/0797] arm64: tegra: Move avdd-dsi-csi-supply into CSI node
 
 avdd-dsi-csi-supply belongs in CSI node, not VI.
 
+commit f797e587eb8bb7a8f11482b24c46e3359d8a9ffe upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Reviewed-by: Mikko Perttunen <mperttunen@nvidia.com>
 Tested-by: Luca Ceresoli <luca.ceresoli@bootlin.com> # tegra20, parallel camera

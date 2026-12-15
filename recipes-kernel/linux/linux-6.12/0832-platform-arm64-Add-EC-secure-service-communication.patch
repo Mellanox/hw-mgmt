@@ -10,6 +10,9 @@ so this port passes &ffa_dev->uuid at the call.
 
 Upstream-commit: 97c1f7c46056
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Abhishek Sahu <abhsahu@nvidia.com>
+
 diff --git a/drivers/platform/arm64/nvidia-ffa-ec.c b/drivers/platform/arm64/nvidia-ffa-ec.c
 index 537e7a51b..05b1ff161 100644
 --- a/drivers/platform/arm64/nvidia-ffa-ec.c

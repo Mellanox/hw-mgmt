@@ -72,6 +72,7 @@ tags the restart reason (0015-watchdog-aspeed-tag-restart-reason-in-
 WDT-reload-val.patch). The flag is only set in this SPC6 DTS; other
 AST2700 boards keep the plain 128ms restart.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Dvir Zaguri <dzaguri@nvidia.com>
 ---
  .../boot/dts/aspeed/aspeed-nvidia-spc6-bmc.dts     | 75 +++++++++++++++++++---

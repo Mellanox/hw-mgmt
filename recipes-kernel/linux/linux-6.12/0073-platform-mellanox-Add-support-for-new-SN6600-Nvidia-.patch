@@ -12,6 +12,7 @@ Both equipped with:
 - 2 + 2 redundant 2700W PSUs.
 - System management board based on AMD CPU with secure-boot support.
 
+Upstream-Status: Inappropriate [downstream]
 Reviewed-by: Oleksandr Shamray <oleksandrs@nvidia.com>
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 ---

@@ -8,6 +8,9 @@ onto Linux 6.12.94.
 
 Upstream-commit: 8972b5881db1
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Abhishek Sahu <abhsahu@nvidia.com>
+
 diff --git a/drivers/platform/arm64/nvidia-ffa-ec.c b/drivers/platform/arm64/nvidia-ffa-ec.c
 index 1c9da1bcd..754f5ac53 100644
 --- a/drivers/platform/arm64/nvidia-ffa-ec.c

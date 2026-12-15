@@ -6,6 +6,8 @@ Subject: [PATCH 0612/0797] ASoC: tegra: Use dev_err_probe() in tegra_asoc_machin
 Use dev_err_probe() for clock errors in the tegra_asoc_machine
 probe path.
 
+commit b015ef4eaeff76466a359b3f53175fc11502fd8f upstream.
+
 Signed-off-by: Sheetal <sheetal@nvidia.com>
 Link: https://patch.msgid.link/20260401112500.4076861-5-sheetal@nvidia.com
 Signed-off-by: Mark Brown <broonie@kernel.org>

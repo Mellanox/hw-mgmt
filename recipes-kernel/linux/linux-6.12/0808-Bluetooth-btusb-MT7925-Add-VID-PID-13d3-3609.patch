@@ -8,6 +8,9 @@ The ID is added next to the existing MT7925 13d3 entries.
 
 Upstream-commit: a55ef87b61b2
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: "luke-yj.chen" <luke-yj.chen@mediatek.com>
+
 diff --git a/drivers/bluetooth/btusb.c b/drivers/bluetooth/btusb.c
 index aaabc5f37..c0307400f 100644
 --- a/drivers/bluetooth/btusb.c

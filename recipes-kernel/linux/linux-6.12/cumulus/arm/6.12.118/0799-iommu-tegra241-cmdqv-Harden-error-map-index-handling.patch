@@ -11,6 +11,8 @@ Upstream commits:
 a2ee315db426 iommu/tegra241-cmdqv: Harden error-map index handling in the error ISR
 a86c36163c97 iommu/tegra241-cmdqv: Rate-limit the error ISR's log message
 
+Signed-off-by: Nicolin Chen <nicolinc@nvidia.com>
+
 ---
 diff --git a/drivers/iommu/arm/arm-smmu-v3/tegra241-cmdqv.c b/drivers/iommu/arm/arm-smmu-v3/tegra241-cmdqv.c
 index 6ac1b0554..fd24e15aa 100644

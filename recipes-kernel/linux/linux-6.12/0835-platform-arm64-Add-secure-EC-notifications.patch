@@ -9,6 +9,9 @@ to 6.12 sync_send_receive2(), matching the UUID 6.17 sends internally.
 
 Upstream-commit: 9906fa202ecb
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Abhishek Sahu <abhsahu@nvidia.com>
+
 diff --git a/drivers/platform/arm64/nvidia-ffa-ec.c b/drivers/platform/arm64/nvidia-ffa-ec.c
 index 94ecde42b..88745aea3 100644
 --- a/drivers/platform/arm64/nvidia-ffa-ec.c

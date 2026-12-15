@@ -10,6 +10,9 @@ and maps it as eint base 0. OF behavior is unchanged.
 
 Upstream-commit: db856f1c9ba4
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Jonas Chen <yung-chi.chen@mediatek.com>
+
 diff --git a/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.c b/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.c
 --- a/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.c
 +++ b/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.c

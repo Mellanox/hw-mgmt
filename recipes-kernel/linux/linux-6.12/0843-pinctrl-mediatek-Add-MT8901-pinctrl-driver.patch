@@ -12,6 +12,9 @@ per-pin instance table. The 6.17 multi-base EINT rewrite is not included.
 
 Upstream-commit: 3070bbf5dcb4
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Jonas Chen <yung-chi.chen@mediatek.com>
+
 diff --git a/drivers/pinctrl/mediatek/Kconfig b/drivers/pinctrl/mediatek/Kconfig
 index 7af287252..2bbfb1ade 100644
 --- a/drivers/pinctrl/mediatek/Kconfig

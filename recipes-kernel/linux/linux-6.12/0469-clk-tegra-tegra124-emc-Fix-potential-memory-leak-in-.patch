@@ -5,6 +5,8 @@ Subject: [PATCH 0469/0797] clk: tegra: tegra124-emc: Fix potential memory leak i
 
 If clk_register() fails, call kfree to release "tegra".
 
+commit fce0d0bd9c20fefd180ea9e8362d619182f97a1d upstream.
+
 Fixes: 2db04f16b589 ("clk: tegra: Add EMC clock driver")
 Cc: stable@vger.kernel.org
 Signed-off-by: Haoxiang Li <lihaoxiang@isrc.iscas.ac.cn>

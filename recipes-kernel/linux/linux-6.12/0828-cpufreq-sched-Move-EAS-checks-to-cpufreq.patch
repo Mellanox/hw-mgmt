@@ -10,6 +10,9 @@ helper, so the moved check uses cpufreq_cpu_get() and cpufreq_cpu_put().
 
 Upstream-commit: 4854649b1fb4
 
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+
 diff --git a/drivers/cpufreq/cpufreq.c b/drivers/cpufreq/cpufreq.c
 index 9600a96..b7cee22 100644
 --- a/drivers/cpufreq/cpufreq.c

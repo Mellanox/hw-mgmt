@@ -11,6 +11,8 @@ Upstream commits:
 01c3c27a0ef6 PCI: tegra264: Add Tegra264 support
 42b5b17cf4bb PCI: tegra264: Fix Link Capabilities register offset
 
+Signed-off-by: Thierry Reding <treding@nvidia.com>
+
 ---
 diff --git a/MAINTAINERS b/MAINTAINERS
 index 8b170f5fe..e37a09508 100644

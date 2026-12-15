@@ -5,6 +5,8 @@ Subject: [PATCH 0726/0797] ARM: tegra: grouper: Add support for front camera
 
 Add front camera video path.
 
+commit a5acde8adb4d4d921a004b8df995d50255253afa upstream.
+
 Signed-off-by: Svyatoslav Ryhel <clamor95@gmail.com>
 Signed-off-by: Thierry Reding <treding@nvidia.com>
 ---

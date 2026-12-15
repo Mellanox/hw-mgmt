@@ -17,6 +17,7 @@ Q3450-LD Features:
  - System management board based on Intel Coffee Lake CPU
    with secure-boot support
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Felix Radensky <fradensky@nvidia.com>
 Reviewed-by: Vadim Pasternak <vadimp@nvidia.com>
 ---
