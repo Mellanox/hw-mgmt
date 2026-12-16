@@ -1,4 +1,47 @@
 ================================================================================
+- V.7.0070.2934
+- Wed, 16 Dec 2026
+--------------------------------------------------------------------------------
+
+- New features
+    - 
+
+- Bug fixes
+    - #N/A, hw-mgmt: patches: Fix 6.12 patch headers for the SONiC pre-flight check (#3345), 0a3073e
+    - #5494575, hw-mgmt: virtual: Remove leakage sensors from the HI201 mock (#3336), d119357
+    - #5434341, hw-mgmt: scripts: Fix 0 RPM / 0C on SPC1 after service restart, 961af9b
+    - #5328941, bmc: reset-cause: exclude WDT7 SW from warm evidence (#3216) (#3311), 4615a1f
+    - #5499684, hw-mgmt: scripts: Keep the BMC login service active once it is done, 7727e18
+    - #5376410, hw-mgmt: scripts: Drop error to syslog on PWM mlxreg write, 63184aa
+    - #5464643, hw-mgmt: virtual: Correct the HI183 mock EEPROM identity, 4e4a14f
+    - #5464695, hw-mgmt: virtual: Restore HI183 mock thermal sensors, 8eae623
+    - #5342844, hw-mgmt: scripts: Skip missing SimX overlay files, 77eb4d9
+    - #5332862, hw-mgmt: bmc: Export kernel restart reason in reset cause (#3293), 789ca09
+    - #N/A, Update changelog and release notes for V.7.0070.2933, 1259210
+    - #5474600, hw-mgmt: thermal: Fix SN6600 fan speed limits, e89291f
+    - #N/A, hw-mgmt: kernel 6.12 BMC: Tag AST2700 WDT restart reason (#3284), f0e6a1c
+    - #5486241, hw-mgmt: scripts: Fix ASIC chipup retry delay, 0bd1acf
+    - #5484346, hw-mgmt: scripts: Lower "already active" log level to warning (#3275), 135d99c
+    - #5484355, hw-mgmt: scripts: Don't log ERR from find_i2c_bus after hw-management stop (#3277), 6fe0c28
+    - #5480162, hw-mgmt: scripts: Make TPM lock file accessible to all users, f979b87
+    - #5262241, hw-mgmt: patches: amd-xgbe: Force LEDs off on admin-down, d9a253e
+    - #5372757, hw-mgmt: patches: Update unplanned cpu reboot patches, 2cfbb09
+    - #5481850, hw-mgmt: patches: Scope RAA228942/943 isl68137 restrictions to own variants (#3254) (#3267), b97aa5f
+
+- Kernel Patches for New Features:
+    - 
+
+- For detailed patch list: Please view: https://github.com/Mellanox/hw-mgmt/blob/V.7.0070.2934/recipes-kernel/linux/Patch_Status_Table.txt
+
+- Known issues and limitations:
+    - Systems like sn2700 which contain delta 460 PSU may have "Error getting sensor data: dps460/#25: Can't read"
+      which is a temporary inaccessibility of certain alarm attributes read from the PSU.
+    - Systems may show a message of WARNING kernel: … supply vcc not found, using dummy regulator"
+    - Systems SN2010, SN2100, SN2410, SN2700 and SN2740 (and their "-B" variants) require the following flag in kernel cmdline:
+      "acpi_enforce_resources=lax acpi=noirq".
+
+
+================================================================================
 - V.7.0070.2933
 - Wed, 09 Dec 2026
 --------------------------------------------------------------------------------
