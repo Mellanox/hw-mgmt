@@ -93,7 +93,7 @@ VMOD0014)
 	;;
 *)
 	arch=$(uname -m)
-	if [ "$arch" = "aarch64" ]; then
+	if [ "$arch" = "aarch64" ] && [ -d /sys/devices/platform/MLNXBF49:00 ]; then
 		plat_path=/sys/devices/platform/MLNXBF49:00
 	else
 		plat_path=/sys/devices/platform/mlxplat
