@@ -3357,7 +3357,7 @@ load_modules()
 		fi
 	fi
 	case $cpu_type in
-		$AMD_SNW_CPU|$AMD_V3000_CPU|$AMD_FRNG_CPU|$BF3_CPU)
+		$AMD_SNW_CPU|$AMD_V3000_CPU|$AMD_FRNG_CPU|$BF3_CPU|$N1X_CPU)
 			# coretemp driver supported only on Intel chips
 			;;
 		*)

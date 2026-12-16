@@ -127,6 +127,7 @@ cpu_type=
 # AMD_V3000 - AMD V3000
 # AMD_FRNG - AMD FireRange
 # ARMv7 - Aspeed 2600
+# N1X - NVIDIA N1X (MediaTek MT8901), Cortex-X925 and Cortex-A725 cores
 IVB_CPU=0x63A
 RNG_CPU=0x64D
 BDW_CPU=0x656
@@ -137,6 +138,7 @@ AMD_SNW_CPU=0x171
 AMD_V3000_CPU=0x1944
 AMD_FRNG_CPU=0x1A44
 ARMv7_CPU=0xC07
+N1X_CPU=0xD87
 amd_snw_i2c_sodimm_dev=/sys/devices/platform/AMDI0010:02
 
 
@@ -256,6 +258,14 @@ check_cpu_type()
 		cpu_pn=0x$cpu_pn
 		if [ "$cpu_pn" == "$BF3_CPU" ] || [ "$cpu_pn" == "$ARMv7_CPU" ]; then
 			cpu_type=$cpu_pn
+			echo $cpu_type > $config_path/cpu_type
+			print_function_call "$0" "${FUNCNAME[0]}" "cpu_type:$cpu_type"
+			return 0
+		fi
+
+		# N1X has big and little cores, so check all of them, not only the first.
+		if grep -qiE "^CPU part[[:space:]]*:[[:space:]]*0xd(85|87)" /proc/cpuinfo; then
+			cpu_type=$N1X_CPU
 			echo $cpu_type > $config_path/cpu_type
 			print_function_call "$0" "${FUNCNAME[0]}" "cpu_type:$cpu_type"
 			return 0
@@ -1445,7 +1455,7 @@ set_sodimm_temp_limits()
 	# Thus check by CPU type and not by system type.
 	# JC42 driver is not relevant on systems with DDR5 DRAM
 	case $cpu_type in
-		$BDW_CPU|$BF3_CPU|$AMD_V3000_CPU|$AMD_FRNG_CPU)
+		$BDW_CPU|$BF3_CPU|$AMD_V3000_CPU|$AMD_FRNG_CPU|$N1X_CPU)
 			print_function_call "$0" "${FUNCNAME[0]}" "skip cpu_type:$cpu_type"
 			return 0
 			;;

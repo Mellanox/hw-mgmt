@@ -1036,6 +1036,8 @@ devtr_check_supported_system_init_alternatives()
 			;;
 		$AMD_FRNG_CPU)
 			;;
+		$N1X_CPU)
+			;;
 		$DNV_CPU)
 			# Silent exit
 			return 1
