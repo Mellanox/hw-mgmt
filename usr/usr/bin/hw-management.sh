@@ -2753,6 +2753,12 @@ n7xxxld_specific()
 		cpld_num=3
 		lm_sensors_config="$lm_sensors_configs_path/n7200ld_sensors.conf"
 		;;
+	# N7300_LD
+	HI199)
+		asic_i2c_buses=(4 20 36 52 68 84 100 116)
+		cpld_num=3
+		lm_sensors_config="$lm_sensors_configs_path/n7300ld_sensors.conf"
+		;;
 	# N7400_LD
 	HI200)
 		asic_i2c_buses=(4 20 36 52 68 84 100 116)
@@ -3603,7 +3609,7 @@ set_asic_pci_id()
 	HI183|HI187|HI188)
 		asic_pci_id="${spc6_pci_id}"
 		;;
-	HI194|HI200)
+	HI194|HI199|HI200)
 		asic_pci_id="${quantum3_pci_id}|${quantum5_pci_id}"
 		;;
 	*)
@@ -3740,7 +3746,7 @@ set_asic_pci_id()
 		echo "$asic4_pci_bus_id" > "$config_path"/asic4_pci_bus_id
 		echo 4 > "$config_path"/asic_num
 		;;
-	HI200)
+	HI199|HI200)
 		echo -n "$asics" | grep -c '^' > "$config_path"/asic_num
 		[ -z "$asics" ] && return
 		# The order in which lspci reports the 8 ASICs has not been confirmed
@@ -3998,6 +4004,19 @@ pre_devtr_init()
 			echo 1 > "$config_path"/swb_brd_hotswap_num
 			echo 16 > "$config_path"/swb_brd_hotswap_bus_offset
 			echo 32 > "$config_path"/swb_brd_pwr_conv_bus_offset
+			echo 16 > "$config_path"/swb_brd_eeprom_bus_offset
+			;;
+		HI199)
+			echo 2 > "$config_path"/swb_brd_num
+			echo 64 > "$config_path"/swb_brd_bus_offset
+			echo 12 > "$config_path"/swb_brd_vr_num
+			echo 3 > "$config_path"/swb_brd_pwr_conv_num
+			echo 1 > "$config_path"/swb_brd_hotswap_num
+			echo 16 > "$config_path"/swb_brd_hotswap_bus_offset
+			# The high voltage bucks have their own mux channels, next to each
+			# other, instead of sharing the ASIC voltage regulator ones as on
+			# N7400_LD, so they follow the switch board channel block offset.
+			echo 16 > "$config_path"/swb_brd_pwr_conv_bus_offset
 			echo 16 > "$config_path"/swb_brd_eeprom_bus_offset
 			;;
 		HI200)
