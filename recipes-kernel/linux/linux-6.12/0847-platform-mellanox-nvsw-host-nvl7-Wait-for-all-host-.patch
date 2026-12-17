@@ -1,0 +1,32 @@
+From: Ciju Rajan K <crajank@nvidia.com>
+Subject: [PATCH] platform: mellanox: nvsw-host-nvl7: Wait for all host I2C buses on arm64
+
+The driver waits for host I2C bus 3 before it creates the mux, because
+the mux channels take the next free bus numbers and must come after
+the host buses. That holds on x86, where the host has four buses, but
+the N1X host has seven (0-6). The mux then probes after bus 3 and takes
+the numbers of the remaining host buses, so the buses end up scrambled.
+
+Wait for bus 6 on arm64.
+
+Signed-off-by: Ciju Rajan K <crajank@nvidia.com>
+---
+--- a/drivers/platform/mellanox/nvsw-host-nvl7.c
++++ b/drivers/platform/mellanox/nvsw-host-nvl7.c
+@@ -23,8 +23,15 @@
+ /* Bus number of mux parent device */
+ #define NVSW_I2C_MUX_PARENT_BUS_NR	2
+ 
+-/* Bus number of the last host I2C bus */
++/*
++ * Bus number of the last host I2C bus. The mux channels are allocated after
++ * it, so wait until all host buses exist. N1X has seven host buses (0-6).
++ */
++#ifdef CONFIG_ARM64
++#define NVSW_I2C_LAST_HOST_BUS_NR	6
++#else
+ #define NVSW_I2C_LAST_HOST_BUS_NR	3
++#endif
+ 
+ /* Platform mux channels */
+ static int nvsw_host_nvl7_mux_channels[] = {
