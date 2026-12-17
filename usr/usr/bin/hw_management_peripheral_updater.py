@@ -440,13 +440,20 @@ def run_graceful_pwr_off_event(argv, val):
     @param argv: Unused argument list (for interface compatibility)
     @param val: Event value (1=triggered, 0=cleared)
     """
-    _run_allowed_cmd("/usr/bin/hw-management-chassis-events.sh", ["hotplug-event", "GRACEFUL_PWR_OFF", val])
+    # Order matters: the NOS shutdown event goes out first, then the NVMe ready
+    # helper runs. The ready signal must not be sent before the NOS has been told
+    # to shut down. chassis-events does not start a second helper while
+    # cpu_shutdown_req is 1, so no env override is needed here (run_shell_cmd
+    # does not pass environment variables).
     if str(val) == "1":
         _run_allowed_cmd("logger", [
             "-t", "hw-management-peripheral-updater",
             "-p", "daemon.info",
             "Graceful CPU power off request ",
         ])
+    _run_allowed_cmd("/usr/bin/hw-management-chassis-events.sh", ["hotplug-event", "GRACEFUL_PWR_OFF", val])
+    if str(val) == "1":
+        _run_allowed_cmd("/usr/bin/hw-management-bmc-nvme-ready.sh", [], timeout=5.0)
 
 # ----------------------------------------------------------------------
 
