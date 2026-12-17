@@ -9,7 +9,8 @@ Inputs:
              mux channel ("0xDB value"), the slave address and the MPN. An
              optional "SMBIOS*" sheet provides the BOM string, and devices
              it notes as not connected to the CPU are skipped, as are rows
-             whose notes match --skip-notes. Without a Location column the
+             whose notes match --skip-notes or whose description matches
+             --skip-desc. Without a Location column the
              boards come from --board.
   --regmap   CPLD register map (xlsx): CPLD, ASIC, PSU, fan and leakage
              counts, LEDs and their colors, ONIE EEPROM write protection.
@@ -20,7 +21,9 @@ Inputs:
   --devtree-from-bom  instead of --devtree: the devtree hw-management
              builds from the BOM string of the I2C table
              (hw-management-devtree.sh in simulation mode, SKU and VMOD of
-             --hw-mgt-id, --cpu-type), plus the static tables hw-management.sh
+             --hw-mgt-id, --cpu-type, the SKU devtree.json of
+             hw-management-cfg and the board config of pre_devtr_init in
+             hw-management.sh), plus the static tables hw-management.sh
              adds for the SKU.
   --bom      BOM string of the system, e.g. read from a unit with
              dmidecode -s system-version, when the SMBIOS sheet is outdated.
@@ -67,6 +70,7 @@ i2c-mux-reg mux without an I2C client).
 
 import argparse
 import datetime
+import fnmatch
 import os
 import re
 import shlex
@@ -179,11 +183,11 @@ def load_devtree(path):
 DEVTREE_SIM = r'''
 cd "$1" || exit 1
 . ./hw-management-helpers.sh >/dev/null 2>&1
-. ./hw-management-devtree.sh
+. <(sed "s|/etc/hw-management-cfg/|$7/|g" ./hw-management-devtree.sh)
 log_info() { :; }
 log_err() { echo "$*" >&2; }
 config_path=$2
-devtree_json_parser=/nonexistent
+devtree_json_parser=$1/hw-management-devtree-json-parser.py
 sku_file=$2/sku; echo "$4" > "$sku_file"
 board_type_file=$2/vmod; echo "$5" > "$board_type_file"
 system_ver_file=$2/ver; echo "$3" > "$system_ver_file"
@@ -217,15 +221,47 @@ def hwm_sku_tables(hwm_sh, sku):
     return words, names
 
 
+def hwm_pre_devtr_config(hwm_sh, vmod, sku):
+    """{config file: value} pre_devtr_init of hw-management.sh writes for the
+    board type and SKU before the devtree is built (number of switch boards,
+    their bus offsets...). Only numeric values are taken."""
+    with open(hwm_sh) as f:
+        text = f.read()
+    m = re.search(r"(?ms)^pre_devtr_init\(\)\n\{\n(.*?)^\}", text)
+    if not m:
+        return {}
+    out, board, sub = {}, False, None
+    for line in m.group(1).splitlines():
+        tabs = len(line) - len(line.lstrip("\t"))
+        c = re.match(r"^\s*([^\s()#]+)\)\s*$", line)
+        if c:
+            pats = c.group(1).split("|")
+            if tabs == 1:
+                board, sub = any(fnmatch.fnmatchcase(vmod, p) for p in pats), None
+            elif tabs == 2 and board:
+                sub = any(fnmatch.fnmatchcase(sku, p) for p in pats)
+            continue
+        e = re.match(r'^\s*echo\s+(\d+)\s*>\s*"?\$config_path"?/(\w+)\s*$', line)
+        if e and board and sub is not False:
+            out[e.group(2)] = e.group(1)
+    return out
+
+
 def devtree_from_bom(args, bom, hw):
     """Flat devtree hw-management builds from the BOM string: the SMBIOS BOM
-    decoder of hw-management-devtree.sh in simulation mode, plus the static
-    tables hw-management.sh adds for the SKU."""
+    decoder of hw-management-devtree.sh in simulation mode, with the SKU
+    devtree JSON of hw-management-cfg and the board config of pre_devtr_init,
+    plus the static tables hw-management.sh adds for the SKU."""
     bindir = os.path.dirname(args.hwm_script)
+    cfgdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(bindir))),
+                          "etc", "hw-management-cfg")
     vmod = "VMOD%04d" % hw["vmod"]
     with tempfile.TemporaryDirectory() as tmp:
+        for name, val in hwm_pre_devtr_config(args.hwm_script, vmod, hw["sku"]).items():
+            with open(os.path.join(tmp, name), "w") as f:
+                f.write(val + "\n")
         r = subprocess.run(["bash", "-c", DEVTREE_SIM, "devtree-sim", bindir, tmp, bom,
-                            hw["sku"], vmod, args.cpu_type],
+                            hw["sku"], vmod, args.cpu_type, cfgdir],
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
         path = os.path.join(tmp, "devtree")
         if r.returncode or not os.path.exists(path):
@@ -375,6 +411,9 @@ def parse_i2c(args, dt):
                                ", " + g(c_ref) if g(c_ref) else "")
         if args.skip_notes and re.search(args.skip_notes, g(c_notes)):
             skipped.append("%s: not on the system, notes '%s'" % (what, g(c_notes)))
+            continue
+        if args.skip_desc and re.search(args.skip_desc, name):
+            skipped.append("%s: not on the system, --skip-desc" % what)
             continue
 
         m = re.match(r"(?i)^I2C(\d+)$", bus)
@@ -1166,6 +1205,9 @@ def main():
     p.add_argument("--skip-notes", metavar="REGEX",
                    help="I2C table rows whose notes match REGEX (Python) are not on the system, "
                    "e.g. '^NA$' in a sheet shared with another platform")
+    p.add_argument("--skip-desc", metavar="REGEX",
+                   help="I2C table rows whose description matches REGEX (Python) are not on "
+                   "the system, e.g. rows left over from the sheet of another platform")
     p.add_argument("--out", required=True, help="platform directory")
     p.add_argument("--mux-parent", type=int, default=2, help="bus of the mux (default 2)")
     p.add_argument("--mux-addr", type=lambda s: None if s.lower() in ("none", "-") else int(s, 0),

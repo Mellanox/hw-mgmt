@@ -193,7 +193,9 @@ each one.
    assembled", rows on several CPU buses (SPD, MAC EEPROM) and alternates
    at another address than the main device are left out of `i2c.conf`, and
    listed at its end, as are the rows whose notes match `--skip-notes
-   REGEX`, for a sheet shared with another platform. Remarks in parentheses
+   REGEX`, for a sheet shared with another platform, and the rows whose
+   description matches `--skip-desc REGEX`, e.g. rows left over from the
+   sheet of another platform. Remarks in parentheses
    in the address cell are ignored. Without a Location column, `--board REGEX=NAME`
    (repeatable, first match on the description and MPN wins) sets the board
    of each row; the stages need the boards.
@@ -228,8 +230,11 @@ each one.
    tarball, which can lag behind hw-management; `--devtree-from-bom` instead
    runs the SMBIOS BOM decoder of `hw-management-devtree.sh` on the BOM
    string of the I2C table, for the SKU and VMOD of `--hw-mgt-id` and the
-   CPU type of `--cpu-type`, and adds the static tables `hw-management.sh`
-   writes for the SKU (cable cartridge EEPROMs). Rows without an MPN get the
+   CPU type of `--cpu-type`, with the SKU `devtree.json` of
+   `usr/etc/hw-management-cfg` when there is one and the board config
+   `pre_devtr_init` of `hw-management.sh` writes for the SKU (number of
+   switch boards and their bus offsets), and adds the static tables
+   `hw-management.sh` writes for the SKU (cable cartridge EEPROMs). Rows without an MPN get the
    type of the devtree. `--bom` replaces an outdated BOM string of the sheet
    by the one of a unit (`dmidecode -s system-version`); a row missing from
    the devtree then takes the address of the devtree device of its type on
@@ -332,6 +337,52 @@ hw-management-virtual data. To confirm on the first system:
 - The management port MACs are checked against the ID/MAC EEPROM (M24128
   U57_1, CPU I2C3 at 0x50), MAC1 at offset 81 and MAC2 at 87 as
   `amd_xgbe_config_mac.sh` programs them on V3000 (`AMDI0010:03`).
+
+## N7400_LD open points
+
+The N7400_LD (Portia Expandable NPO, HI200, VMOD0026) has the N7200_LD
+management board and CPLD register map and two switch boards with 4
+Quantum-5 ASICs each. Its config comes from
+`Portia_E_NPO_V3000_SMBIOS_I2C_Devices 3.xlsx`,
+`Portia-Expandable-NPO-FRU-ONIE_rev001.xlsx`, the switch board schematic
+`Portia_NPO_SWB_Schematics_602-9K57E-b0b0-B0B` and the N7200_LD register
+map, FRU format workbook and management board schematic:
+
+```sh
+tools/gen-platform-config.py --i2c 'Portia_E_NPO_V3000_SMBIOS_I2C_Devices 3.xlsx' \
+    --skip-desc 'Cartridge' \
+    --regmap Portia_MGMT_SW_RegMap_01.xlsx \
+    --hw-mgt-id FruInfoEepromFormat_rev2.22.xlsx \
+    --schematic 'Portia_MGMT_Schematics_602-9T750-0300-B00 3.pdf' \
+    --schematic 'Portia_NPO_SWB_Schematics_602-9K57E-b0b0-B0B 1.pdf' \
+    --devtree-from-bom --mux-count 116 \
+    --onie Portia-Expandable-NPO-FRU-ONIE_rev001.xlsx \
+    --out platforms/N7400_LD
+```
+
+- The hw-management-virtual HI200 tarball is a mock (4 ASICs, N6100_LD
+  style busses), so the devtree comes from the BOM string of the sheet with
+  the HI200 `devtree.json` and the `pre_devtr_init` board config: 38
+  devices, SWB2 at +64 busses for the VRs and power converters and +16 for
+  the hotswap controller and the FRU EEPROM, as in the sheet.
+- The `nvsw-host-nvl7` mux of HI200 has 116 channels (busses 4-119). The
+  cable cartridge rows (channels 0x40-0x43, from the N7200_LD sheet) would
+  fall on SWB2 NVS1 busses and hw-management has no cartridges on HI200;
+  they are left out with `--skip-desc`.
+- The register map is the N7200_LD one: `ASIC_NUM=8` is set in
+  `platform.conf`. hw-management HI200 takes the ASICs in lspci order, not
+  confirmed on hardware.
+- N7410_LD (surrogate) is generated the same way with
+  `Portia-Expandable-NPO-Surrogate-FRU-ONIE_rev001.xlsx` and
+  `--out platforms/N7410_LD`; it differs in the product and platform names.
+  The HW_MGT_ID sheet gives it Quantum-5 like N7400_LD, its `platform.conf`
+  sets Quantum-3 (`15b3:d2f4`) and sources the N7400_LD one, so the open
+  points apply to both.
+- Same as N7200_LD, to confirm: MGMT CPLD 535, MAC EEPROM offsets 81 and
+  87, ASIC PCIe x1, NVMe SSD x2, two management ports, BMC.
+- Not in any document (`TODO` in `platform.conf`): system part number,
+  switch board serial format and CPLD part numbers, ASIC PCI addresses and
+  PCIe generation, SSD model.
 
 ## N6100_LD open points
 
