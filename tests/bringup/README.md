@@ -190,7 +190,7 @@ each one.
 
    Devices the SMBIOS sheet of the I2C table (any sheet named `SMBIOS*`)
    notes as not connected to the CPU or not used by SW, rows noted "Not
-   assembled", rows on several CPU buses (SPD, MAC EEPROM) and alternates
+   assembled" or whose main device is "NO STUFF", rows on several CPU buses (SPD, MAC EEPROM) and alternates
    at another address than the main device are left out of `i2c.conf`, and
    listed at its end, as are the rows whose notes match `--skip-notes
    REGEX`, for a sheet shared with another platform, and the rows whose
@@ -378,6 +378,50 @@ tools/gen-platform-config.py --i2c 'Portia_E_NPO_V3000_SMBIOS_I2C_Devices 3.xlsx
   The HW_MGT_ID sheet gives it Quantum-5 like N7400_LD, its `platform.conf`
   sets Quantum-3 (`15b3:d2f4`) and sources the N7400_LD one, so the open
   points apply to both.
+- Same as N7200_LD, to confirm: MGMT CPLD 535, MAC EEPROM offsets 81 and
+  87, ASIC PCIe x1, NVMe SSD x2, two management ports, BMC.
+- Not in any document (`TODO` in `platform.conf`): system part number,
+  switch board serial format and CPLD part numbers, ASIC PCI addresses and
+  PCIe generation, SSD model.
+
+## N7300_LD open points
+
+The N7300_LD (Portia Expandable CPO, HI199, VMOD0026) has the N7200_LD
+management board and CPLD register map and two CPO switch boards with 4
+Quantum-5 ASICs and an ELS board each. Its config comes from
+`Portia_E_CPO_V3000_SMBIOS_I2C_Devices_REV 0.2.xlsx`,
+`Portia-Expandable-CPO-FRU-ONIE_rev001.xlsx`, the switch board schematic
+`Portia_CPO_SWB_Schematics_602-9K57P-0100-A01` and the N7200_LD register
+map, FRU format workbook and management board schematic:
+
+```sh
+tools/gen-platform-config.py \
+    --i2c 'Portia_E_CPO_V3000_SMBIOS_I2C_Devices_REV 0.2.xlsx' \
+    --regmap Portia_MGMT_SW_RegMap_01.xlsx \
+    --hw-mgt-id FruInfoEepromFormat_rev2.22.xlsx \
+    --schematic 'Portia_MGMT_Schematics_602-9T750-0300-B00 3.pdf' \
+    --schematic Portia_CPO_SWB_Schematics_602-9K57P-0100-A01.pdf \
+    --devtree-from-bom --mux-count 116 \
+    --onie Portia-Expandable-CPO-FRU-ONIE_rev001.xlsx \
+    --out platforms/N7300_LD
+```
+
+- The devtree comes from the BOM string of the sheet with the HI199
+  `devtree.json` and the `pre_devtr_init` board config: 38 devices, SWB2
+  at +64 busses for the VRs and +16 for the hotswap controller, the FRU
+  EEPROM and the three high voltage bucks (busses 15-17, SWB2 31-33), which
+  have their own channels unlike on N7400_LD. `platform.conf` checks
+  `config/swb_brd_pwr_conv_bus_offset` 16.
+- The `nvsw-host-nvl7` mux has 116 channels (busses 4-119), as on HI200.
+  The sheet has no cable cartridge rows.
+- Each switch board has two MCUs (channels 11 and 27 for SWB1, 43 and 59
+  for SWB2, as the sheet places them) and an ELS board with a MAX1363 eFuse
+  current A2D at 0x34 (busses 17 and 33). hw-management creates no client
+  for the A2D, it is probed. The fiber temperature header J15 is not
+  stuffed and left out.
+- The register map is the N7200_LD one: `ASIC_NUM=8` is set in
+  `platform.conf`. hw-management HI199 takes the ASICs in lspci order, not
+  confirmed on hardware. The FRU template has no surrogate product.
 - Same as N7200_LD, to confirm: MGMT CPLD 535, MAC EEPROM offsets 81 and
   87, ASIC PCIe x1, NVMe SSD x2, two management ports, BMC.
 - Not in any document (`TODO` in `platform.conf`): system part number,

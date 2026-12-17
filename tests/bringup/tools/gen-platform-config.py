@@ -117,6 +117,7 @@ MPN_MAP = [
     (r"^MCXN", [], "noclient", "probe"),
     (r"^LMKDB", [], "noclient", "probe"),
     (r"^PCAL6524", [], "noclient", "probe"),
+    (r"^MAX1363", [], "noclient", "probe"),
     (r"^QTM|^QUANTUM", [], "noclient", "optional"),
 ]
 
@@ -425,6 +426,9 @@ def parse_i2c(args, dt):
             continue
         if re.search(r"(?i)\bnot assembled\b", g(c_notes)):
             skipped.append("%s: notes say '%s'" % (what, g(c_notes)))
+            continue
+        if re.search(r"(?i)\bno[ -]?stuff\b", g(c_dev)):
+            skipped.append("%s: main device '%s'" % (what, g(c_dev)))
             continue
         if norm(desc) in no_cpu:
             skipped.append("%s: SMBIOS sheet says '%s'" % (what, no_cpu[norm(desc)]))
