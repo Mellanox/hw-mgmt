@@ -1,0 +1,4 @@
+{
+    "HW_MGMT_BMC_GRACE_TO": 20,
+    "HW_MGMT_BMC_REBOOT_TO": 5
+}
