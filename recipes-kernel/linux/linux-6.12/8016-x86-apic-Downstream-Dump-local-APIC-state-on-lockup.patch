@@ -28,6 +28,9 @@ and CONFIG_TRACEPOINTS=y. Recommended kernel parameters:
 
 Signed-off-by: Andy Roulin <aroulin@nvidia.com>
 Signed-off-by: Michael Shych <michaelsh@nvidia.com>
+
+Upstream-Status: Pending [downstream: lockup diagnostics for AMD V3C48, not submitted]
+
 ---
  arch/x86/kernel/apic/apic.c | 650 ++++++++++++++++++++++++++++++++++++
  include/linux/nmi.h         |   7 +
