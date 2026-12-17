@@ -92,6 +92,12 @@ VMOD0021)
 	;;
 VMOD0025)
 	i2c_bus_def_off_eeprom_psu=6
+	if [ "$dmi_sku" == "HI186" ]; then
+		psu1_i2c_addr=0x50
+		psu2_i2c_addr=0x51
+		psu3_i2c_addr=0x52
+		psu4_i2c_addr=0x53
+	fi
 	;;
 default)
 	;;
