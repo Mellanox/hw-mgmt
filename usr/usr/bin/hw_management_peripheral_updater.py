@@ -440,13 +440,18 @@ def run_graceful_pwr_off_event(argv, val):
     @param argv: Unused argument list (for interface compatibility)
     @param val: Event value (1=triggered, 0=cleared)
     """
-    _run_allowed_cmd("/usr/bin/hw-management-chassis-events.sh", ["hotplug-event", "GRACEFUL_PWR_OFF", val])
+    # BMC handshake first: do not spend the REBOOT_TO window on chassis-events
+    # or logger before nvme-ready.sh starts its budget. chassis-events does not
+    # start a second helper while cpu_shutdown_req is 1, so no env override is
+    # needed here (run_shell_cmd does not pass environment variables).
     if str(val) == "1":
         _run_allowed_cmd("logger", [
             "-t", "hw-management-peripheral-updater",
             "-p", "daemon.info",
             "Graceful CPU power off request ",
         ])
+        _run_allowed_cmd("/usr/bin/hw-management-bmc-nvme-ready.sh", [], timeout=5.0)
+    _run_allowed_cmd("/usr/bin/hw-management-chassis-events.sh", ["hotplug-event", "GRACEFUL_PWR_OFF", val])
 
 # ----------------------------------------------------------------------
 
