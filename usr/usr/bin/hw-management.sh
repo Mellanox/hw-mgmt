@@ -2917,13 +2917,13 @@ sn66xx_specific()
 
 		# PSU I2C bus and address
 		psu1_i2c_bus=6
-		psu1_i2c_addr=0x59
+		psu1_i2c_addr=0x58
 		psu2_i2c_bus=6
-		psu2_i2c_addr=0x58
+		psu2_i2c_addr=0x59
 		psu3_i2c_bus=6
-		psu3_i2c_addr=0x5b
+		psu3_i2c_addr=0x5a
 		psu4_i2c_bus=6
-		psu4_i2c_addr=0x5a
+		psu4_i2c_addr=0x5b
 
 		# Add PSU to devtree. It needed for PSU hotplug handler
 		psu_devtree_str=""
