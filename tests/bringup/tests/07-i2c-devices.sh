@@ -12,12 +12,32 @@ same_driver()
 	[ "$(printf '%s' "$1" | tr '-' '_')" = "$(printf '%s' "$2" | tr '-' '_')" ]
 }
 
-# Return 0 if the address acknowledges, 1 if not, 2 if it cannot be probed.
+# Return 0 if the address acknowledges, 1 if not, 2 if it cannot be probed
+# (I2C_PROBE off, no i2cget or not root), 3 if i2cget cannot address it (bus
+# missing, address busy), with the i2cget error in $BU_TMP/probe.err.
+# i2cget exits 1 when it cannot open the bus or set the address, 2 when the
+# read fails, as it does when nothing acknowledges.
 probe()
 {
+	local rc
+
+	: > "$BU_TMP/probe.err"
 	[ "$I2C_PROBE" = 1 ] || return 2
 	bu_have i2cget && bu_is_root || return 2
-	i2cget -y "$1" "$2" > /dev/null 2>&1
+	printf '        $ i2cget -y %s %s\n' "$1" "$2"
+	i2cget -y "$1" "$2" > /dev/null 2> "$BU_TMP/probe.err"
+	rc=$?
+	bu_detail < "$BU_TMP/probe.err"
+	case $rc in
+	0) return 0 ;;
+	2) return 1 ;;
+	*) return 3 ;;
+	esac
+}
+
+probe_err()
+{
+	tr '\n' ' ' < "$BU_TMP/probe.err" | sed 's/ *$//'
 }
 
 explain_missing()
@@ -26,6 +46,7 @@ explain_missing()
 	case $? in
 	0) bu_info "$3: address responds on the bus, the kernel device was not created" ;;
 	1) bu_info "$3: no answer on the bus" ;;
+	3) bu_info "$3: i2cget cannot address it ($(probe_err))" ;;
 	esac
 }
 
@@ -45,9 +66,10 @@ check_noclient()
 		if bu_in_list "$flags" optional; then
 			bu_info "$what: no answer (optional)"
 		else
-			bu_fail "$what: no answer on the bus"
+			bu_fail "$what: no answer on the bus ($(probe_err))"
 		fi
 		;;
+	3) bu_warn "$what: i2cget cannot address it ($(probe_err))" ;;
 	*) bu_info "$what: not probed (I2C_PROBE=$I2C_PROBE, needs i2cget and root)" ;;
 	esac
 }
@@ -88,6 +110,7 @@ check_device()
 	if [ ! -e "$dir" ]; then
 		if bu_in_list "$flags" optional; then
 			bu_info "$what: not present (optional)"
+			explain_missing "$bus" "$addr" "$what"
 		else
 			bu_fail "$what: not instantiated (${types})"
 			explain_missing "$bus" "$addr" "$what"

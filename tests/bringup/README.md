@@ -91,19 +91,19 @@ DMI product name.
 | 04 | services | hw-management systemd units, restarts, files created by hw-management init, PSU/fan/leakage inventory |
 | 05 | logs | errors and warnings of the current boot in dmesg, journal and syslog |
 | 06 | i2c_topology | native controllers and mux channels at the expected bus numbers |
-| 07 | i2c_devices | every I2C device at its bus and address with the right driver, hwmon, readable EEPROMs; devices without a kernel driver probed with `i2cget` |
+| 07 | i2c_devices | every I2C device at its bus and address with the right driver, hwmon, readable EEPROMs; devices without a kernel driver probed with `i2cget` (a failed read is no answer), as are optional devices hw-management did not create |
 | 08 | sensors | `sensors` errors, expected chips, alarms, limits, bounds, temperatures, P = V x I, with the hw-management lm-sensors config |
 | 09 | ui_tree | `ui/` label tree: no dangling links, every label of `lm_sensors_labels` present |
 | 10 | cpld | CPLD count, versions from `system/cpld` and per CPLD attributes |
 | 11 | asic_count | switch ASICs on PCIe, `config/asic_num`, `asicN_pci_bus_id` |
-| 12 | asic_pcie | negotiated PCIe width and generation, against the config or the capability of both link ends |
+| 12 | asic_pcie | negotiated PCIe width and generation, against the config or the capability of both link ends; a new ASIC (`ASIC_PCIE_GEN_MAX`) may train at Gen1 up to its maximum during its firmware bring-up |
 | 13 | asic_fw | firmware version and PSID from `flint` |
 | 14 | leds | every color, then off (blinking too with `LED_BLINK=1`); original state restored |
 | 15 | ssd | `smartctl` model, firmware, health, wear, media errors, NVMe PCIe width |
 | 16 | onie_eeprom_write | write protection, write and verify with `dd`, restore (needs `-w`) |
 | 17 | bios | BIOS SubVersion of `bios_version.sh` against `BIOS_SUBVERSION`; version and release date of `bios_version.sh`, `dmidecode` and sysfs agree, version and vendor match the config |
-| 18 | asic_map | ASIC N is the one with geographical address N-1 (`flint -d /dev/mst/<dev> q full`, devices from `mst status`); it must be at `config/asicN_pci_bus_id` and `ASIC_PCI_ORDER` |
-| 19 | fru_eeprom | parsed fields of the other board FRU EEPROMs (`eeprom/swb_data`, ...), named by their board |
+| 18 | asic_map | ASIC N is the one with geographical address N-1 (`flint -d /dev/mst/<dev> q full`, devices from `mst status`); it must be at `config/asicN_pci_bus_id` and `ASIC_PCI_ORDER` (addresses, or `lspci` for the PCI bus order) |
+| 19 | fru_eeprom | parsed fields of the other board FRU EEPROMs (`eeprom/swb_data`, ...), named by their board; a serial number shared by two boards is a warning |
 | 20 | mgmt_eth | per management port: unicast and unique MAC (optionally an ONIE one, or one of the MACs `amd_xgbe_config_mac.sh` programs in the MAC EEPROM), link, speed, duplex, `ethtool -i`, IPv4 address, ping of the gateway or hosts, error counters growing during the test |
 | 21 | bmc_usb | with a BMC: `usb0` driver and USB gadget id, waits up to `BMC_USB_WAIT` s for `hw-management-ifupdown@usb0` after boot, up with carrier, IPv4 address, ping of the BMC (X.X.X.1 as hw-management, or `BMC_IP`), Redfish service root (`curl`), error counters |
 
@@ -189,7 +189,9 @@ each one.
    `schematic.conf`.
 
    Devices the SMBIOS sheet of the I2C table (any sheet named `SMBIOS*`)
-   notes as not connected to the CPU or not used by SW, rows noted "Not
+   notes as not connected to the CPU or not used by SW, rows struck through
+   (description, or main device of a continuation row: removed from the
+   board revision), rows noted "Not
    assembled" or whose main device is "NO STUFF", rows on several CPU buses (SPD, MAC EEPROM) and alternates
    at another address than the main device are left out of `i2c.conf`, and
    listed at its end, as are the rows whose notes match `--skip-notes
@@ -313,10 +315,16 @@ hw-management-virtual data. To confirm on the first system:
 - From the FRU template and `FruInfoEepromFormat_rev2.22.xlsx`: DMI type 1
   Product Name `N7200_LD`, type 1 and 2 Manufacturer `Nvidia` (matched
   exactly), SKU `HI194`, baseboard `VMOD0026`.
-- Not in any document (marked `TODO` in `platform.conf`): ASIC PCIe generation (the test expects the
-  maximum of both link ends) and PCI addresses, switch board CPLD part
-  number 515 (from the hw-management mock data) and the SSD model (two BOM
-  alternatives).
+- ASIC order checked on hardware: on the current switch board revision the
+  ASICs enumerate in the ASIC1 to ASIC4 order (the first revision had the
+  reverse order), so `ASIC_PCI_ORDER=lspci`, as hw-management HI194 maps
+  them.
+- ASIC PCIe generation: Quantum-5 supports Gen4, its bring-up firmware
+  starts at Gen1 and is raised to Gen4 once stable, so N7200_LD accepts
+  Gen1 to Gen4 (`ASIC_PCIE_GEN_MAX=4`, `-D ASIC_PCIE_GEN=N` locks a step);
+  the Quantum-3 surrogate, with mature firmware, must train at its maximum.
+- Not in any document (marked `TODO` in `platform.conf`): the model string
+  of the second SSD BOM alternative (`MD681GEFBC82` assumed).
 - `bios_version.sh` prints `BIOS Version:`, `BIOS Release Date:` and `BIOS
   SubVersion:` lines (e.g. 5.13, 08/31/2026, 0ACTV_01.01.044); test 17
   requires a SubVersion, set `BIOS_SUBVERSION` to the release to lock it.
@@ -332,8 +340,17 @@ hw-management-virtual data. To confirm on the first system:
   (`-D BOARDS_ABSENT=SWB2`) both outputs were within tolerance (17.8 and
   20.6 W). The SWB1 FRU serial is 14 digits (04960000000012), as on
   N6100_LD, not an MT one.
-- The MGMT MCU and the cartridge devices behind channels 0x40-0x43 are not
-  checked.
+- First complete N7210_LD run (stage surrogate): 4 Quantum-3 ASICs at
+  01:00.0, 02:00.0, 04:00.0 and 05:00.0 in lspci order, x1 Gen3, FW
+  35.2020.2998; CPLDs 535 (1.5), 515 and 515 (0.3); SSD MD681GEEBC82. Both
+  switch board FRUs report serial 65165180200001. Nothing answers at the
+  switch board CPLD address of the I2C table (0x31); `i2cdetect` finds 0x32
+  on every channel of both switch boards and not on the management ones, so
+  `platform.conf` moves the CPLD rows to 12-0032 and 28-0032.
+- The current switch board revision has no MCU; the I2C table strikes
+  through the switch board MCUs (0x40), the cable cartridges (channels
+  0x40-0x43), the BMC GPIO expanders and the second SPD (10-0053), which
+  are left out. The MGMT MCU is not on a CPU bus.
 - The management port MACs are checked against the ID/MAC EEPROM (M24128
   U57_1, CPU I2C3 at 0x50), MAC1 at offset 81 and MAC2 at 87 as
   `amd_xgbe_config_mac.sh` programs them on V3000 (`AMDI0010:03`).
@@ -368,7 +385,8 @@ tools/gen-platform-config.py --i2c 'Portia_E_NPO_V3000_SMBIOS_I2C_Devices 3.xlsx
 - The `nvsw-host-nvl7` mux of HI200 has 116 channels (busses 4-119). The
   cable cartridge rows (channels 0x40-0x43, from the N7200_LD sheet) would
   fall on SWB2 NVS1 busses and hw-management has no cartridges on HI200;
-  they are left out with `--skip-desc`.
+  they are left out with `--skip-desc` (and are now struck through in the
+  sheet, as are the MCUs and the second SPD).
 - The register map is the N7200_LD one: `ASIC_NUM=8` is set in
   `platform.conf`. hw-management HI200 takes the ASICs in lspci order, not
   confirmed on hardware.
@@ -381,8 +399,9 @@ tools/gen-platform-config.py --i2c 'Portia_E_NPO_V3000_SMBIOS_I2C_Devices 3.xlsx
 - Same as N7200_LD, to confirm: MGMT CPLD 535, MAC EEPROM offsets 81 and
   87, ASIC PCIe x1, NVMe SSD x2, two management ports, BMC.
 - Not in any document (`TODO` in `platform.conf`): system part number,
-  switch board serial format and CPLD part numbers, ASIC PCI addresses and
-  PCIe generation, SSD model.
+  switch board serial format and CPLD part numbers, ASIC PCI addresses,
+  SSD model. The ASIC PCIe generation is handled as on N7200_LD (Gen1 to
+  Gen4 on Quantum-5, the maximum on the surrogate).
 
 ## N7300_LD open points
 
@@ -414,8 +433,9 @@ tools/gen-platform-config.py \
   `config/swb_brd_pwr_conv_bus_offset` 16.
 - The `nvsw-host-nvl7` mux has 116 channels (busses 4-119), as on HI200.
   The sheet has no cable cartridge rows.
-- Each switch board has two MCUs (channels 11 and 27 for SWB1, 43 and 59
-  for SWB2, as the sheet places them) and an ELS board with a MAX1363 eFuse
+- The sheet strikes through the switch board MCUs, the BMC GPIO expanders
+  and the second SPD, which are left out. Each switch board has an ELS
+  board with a MAX1363 eFuse
   current A2D at 0x34 (busses 17 and 33). hw-management creates no client
   for the A2D, it is probed. The fiber temperature header J15 is not
   stuffed and left out.
@@ -425,8 +445,9 @@ tools/gen-platform-config.py \
 - Same as N7200_LD, to confirm: MGMT CPLD 535, MAC EEPROM offsets 81 and
   87, ASIC PCIe x1, NVMe SSD x2, two management ports, BMC.
 - Not in any document (`TODO` in `platform.conf`): system part number,
-  switch board serial format and CPLD part numbers, ASIC PCI addresses and
-  PCIe generation, SSD model.
+  switch board serial format and CPLD part numbers, ASIC PCI addresses,
+  SSD model. The ASIC PCIe generation is handled as on N7200_LD (Gen1 to
+  Gen4).
 
 ## N6100_LD open points
 

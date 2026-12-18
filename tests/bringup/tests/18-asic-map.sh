@@ -71,7 +71,7 @@ query_ga()
 
 run_test()
 {
-	local flint='' c bdf dev n=0 i got want dup order='' strip=1
+	local flint='' c bdf dev n=0 i got want dup order='' strip=1 expect
 
 	[ -n "$ASIC_NUM" ] || { bu_skip "ASIC_NUM not configured"; return; }
 	[ -n "$ASIC_PCI_IDS" ] || { bu_skip "ASIC_PCI_IDS not configured"; return; }
@@ -83,6 +83,8 @@ run_test()
 
 	asic_list > "$BU_TMP/asics"
 	[ -s "$BU_TMP/asics" ] || { bu_fail "no ASIC on PCIe ($ASIC_PCI_IDS)"; return; }
+	expect=$ASIC_PCI_ORDER
+	[ "$expect" = lspci ] && expect=$(cat "$BU_TMP/asics")
 
 	bu_section "MST devices"
 	: > "$BU_TMP/mst"
@@ -134,12 +136,15 @@ run_test()
 		else
 			bu_fail "ASIC$i at $bdf, config/asic${i}_pci_bus_id says $got"
 		fi
-		want=$(printf '%s\n' $ASIC_PCI_ORDER | sed -n "${i}p")
+		want=$(printf '%s\n' $expect | sed -n "${i}p")
 		if [ -n "$want" ] && [ "$(full_bdf "$want")" != "$bdf" ]; then
-			bu_fail "ASIC$i at $bdf, ASIC_PCI_ORDER expects $want"
+			bu_fail "ASIC$i at $bdf, ASIC_PCI_ORDER=$ASIC_PCI_ORDER expects $want"
 		fi
 		i=$((i + 1))
 	done
+	if [ "${order# }" = "$(tr '\n' ' ' < "$BU_TMP/asics" | sed 's/ $//')" ]; then
+		bu_info "ASICs numbered in lspci order"
+	fi
 	[ "$strip" = 1 ] && order=$(printf '%s' "$order" | sed 's/ 0000:/ /g')
 	bu_info "measured ASIC_PCI_ORDER=\"${order# }\""
 }

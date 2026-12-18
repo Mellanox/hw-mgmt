@@ -391,11 +391,16 @@ def parse_i2c(args, dt):
     native = set()
     prev = {"desc": "", "loc": "", "chan": "", "bus": ""}
 
-    for r in ws.iter_rows(min_row=hrow + 1, values_only=True):
-        v = [cell(x) for x in r]
+    for r in ws.iter_rows(min_row=hrow + 1):
+        v = [cell(x.value) for x in r]
         if not any(v):
             continue
         g = lambda i: v[i] if i is not None and i < len(v) else ""
+        # A device removed from the board is struck through: its description,
+        # or the main device of a continuation row.
+        c_key = c_desc if g(c_desc) else c_dev
+        struck = c_key is not None and c_key < len(r) and v[c_key] != "" and \
+            bool(getattr(r[c_key], "font", None) and r[c_key].font.strike)
         desc, func = g(c_desc), g(c_func)
         mpn = g(c_mpn) or g(c_dev)
         if desc == "":
@@ -410,6 +415,9 @@ def parse_i2c(args, dt):
         name = "%s%s" % (desc, " / " + func if func and func != desc else "")
         what = "%s (%s%s%s)" % (name, loc, ", " + mpn if mpn else "",
                                ", " + g(c_ref) if g(c_ref) else "")
+        if struck:
+            skipped.append("%s: struck through in the sheet" % what)
+            continue
         if args.skip_notes and re.search(args.skip_notes, g(c_notes)):
             skipped.append("%s: not on the system, notes '%s'" % (what, g(c_notes)))
             continue

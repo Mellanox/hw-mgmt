@@ -23,13 +23,15 @@ asic_list()
 
 run_test()
 {
-	local n i want got bdf id lsp
+	local n i want got bdf id lsp order
 
 	[ -n "$ASIC_NUM" ] || { bu_skip "ASIC_NUM not configured"; return; }
 	[ -n "$ASIC_PCI_IDS" ] || { bu_skip "ASIC_PCI_IDS not configured"; return; }
 
 	bu_section "PCIe enumeration"
 	asic_list > "$BU_TMP/asics"
+	order=$ASIC_PCI_ORDER
+	[ "$order" = lspci ] && order=$(awk '{ print $1 }' "$BU_TMP/asics")
 	while read -r bdf id; do
 		bu_info "$bdf $id driver $(bu_driver_of "$BU_SYS/bus/pci/devices/$bdf")"
 	done < "$BU_TMP/asics"
@@ -57,13 +59,17 @@ run_test()
 	i=1
 	while [ "$i" -le "$ASIC_NUM" ]; do
 		got=$(bu_read "$BU_HWM/config/asic${i}_pci_bus_id")
-		want=$(printf '%s\n' $ASIC_PCI_ORDER | sed -n "${i}p")
+		want=$(printf '%s\n' $order | sed -n "${i}p")
 		if [ -z "$got" ]; then
 			bu_fail "config/asic${i}_pci_bus_id missing"
 		elif ! grep -q -e "^$got " -e "^0000:$got " "$BU_TMP/asics"; then
 			bu_fail "ASIC$i at $got per hw-management, no ASIC there"
 		elif [ -n "$want" ] && [ "$got" != "$want" ] && [ "0000:$got" != "$want" ]; then
-			bu_fail "ASIC$i at $got, expected $want"
+			if [ "$ASIC_PCI_ORDER" = lspci ]; then
+				bu_fail "ASIC$i at $got, expected $want (ASIC$i in lspci order)"
+			else
+				bu_fail "ASIC$i at $got, expected $want"
+			fi
 		else
 			bu_pass "ASIC$i at $got"
 		fi

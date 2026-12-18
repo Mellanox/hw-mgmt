@@ -4,7 +4,7 @@
 #
 # DESC: ASIC PCIe link: negotiated width and generation
 #
-# Config: ASIC_PCI_IDS, ASIC_PCIE_WIDTH, ASIC_PCIE_GEN
+# Config: ASIC_PCI_IDS, ASIC_PCIE_WIDTH, ASIC_PCIE_GEN, ASIC_PCIE_GEN_MAX
 
 # PCIe generation of a sysfs link speed, "16.0 GT/s PCIe" -> 4.
 speed_gen()
@@ -26,13 +26,41 @@ min_of()
 	if [ "$2" -lt "$1" ] 2>/dev/null; then echo "$2"; else echo "$1"; fi
 }
 
+# Generation of an ASIC under bring-up: its firmware starts at Gen1 and is
+# raised step by step up to ASIC_PCIE_GEN_MAX, which the device and its
+# upstream port must support.
+check_gen_bringup()
+{
+	local bdf="$1" cg="$2" dg="$3" ug="$4" max="$ASIC_PCIE_GEN_MAX"
+
+	if [ "$dg" != "?" ] && [ "$dg" -gt "$max" ]; then
+		bu_fail "$bdf: capable of Gen$dg, the ASIC supports Gen$max"
+	fi
+	if [ -n "$ug" ] && [ "$ug" != "?" ] && [ "$ug" -lt "$max" ]; then
+		bu_fail "$bdf: upstream port capable of Gen$ug only, the ASIC supports Gen$max"
+	fi
+	if [ "$cg" = "?" ] || [ "$cg" -gt "$max" ]; then
+		bu_fail "$bdf: Gen$cg, the ASIC supports Gen$max"
+	elif [ "$cg" -eq "$max" ]; then
+		bu_pass "$bdf: Gen$cg, the ASIC maximum"
+	else
+		bu_pass "$bdf: Gen$cg, below the ASIC maximum Gen$max during the firmware bring-up"
+	fi
+}
+
 run_test()
 {
-	local d vid did n=0 bdf cw mw cs ms cg mg up uw ug
+	local d vid did n=0 bdf cw mw cs ms cg mg dg up uw ug
 
 	[ -n "$ASIC_PCI_IDS" ] || { bu_skip "ASIC_PCI_IDS not configured"; return; }
 	[ -n "$ASIC_PCIE_WIDTH" ] || bu_info "ASIC_PCIE_WIDTH not configured, checking against the maximum only"
-	[ -n "$ASIC_PCIE_GEN" ] || bu_info "ASIC_PCIE_GEN not configured, checking against the maximum only"
+	if [ -n "$ASIC_PCIE_GEN" ]; then
+		:
+	elif [ -n "$ASIC_PCIE_GEN_MAX" ]; then
+		bu_info "ASIC_PCIE_GEN not configured, accepting Gen1 to Gen$ASIC_PCIE_GEN_MAX (ASIC_PCIE_GEN_MAX)"
+	else
+		bu_info "ASIC_PCIE_GEN not configured, checking against the maximum only"
+	fi
 
 	for d in "$BU_SYS"/bus/pci/devices/*; do
 		[ -e "$d/vendor" ] || continue
@@ -52,9 +80,11 @@ run_test()
 		fi
 		cg=$(speed_gen "$cs")
 		mg=$(speed_gen "$ms")
+		dg=$mg
 		bu_info "$bdf: x$cw Gen$cg ($cs), capable x$mw Gen$mg ($ms)"
 		# The link trains at the lower capability of its two ends.
 		up=$(readlink -f "$d/..")
+		ug=
 		uw=$(bu_read "$up/max_link_width")
 		ug=$(speed_gen "$(bu_read "$up/max_link_speed")")
 		if [ -n "$uw" ] && [ "$ug" != "?" ]; then
@@ -81,6 +111,8 @@ run_test()
 			else
 				bu_fail "$bdf: Gen$cg, expected Gen$ASIC_PCIE_GEN (capable Gen$mg)"
 			fi
+		elif [ -n "$ASIC_PCIE_GEN_MAX" ]; then
+			check_gen_bringup "$bdf" "$cg" "$dg" "$ug"
 		elif [ "$cg" = "$mg" ]; then
 			bu_pass "$bdf: Gen$cg, the maximum"
 		else
