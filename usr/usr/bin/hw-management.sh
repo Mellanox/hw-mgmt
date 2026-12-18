@@ -3736,10 +3736,10 @@ set_asic_pci_id()
 	HI194)
 		echo -n "$asics" | grep -c '^' > "$config_path"/asic_num
 		[ -z "$asics" ] && return
-		asic1_pci_bus_id=`echo $asics | awk '{print $4}'`
-		asic2_pci_bus_id=`echo $asics | awk '{print $3}'`
-		asic3_pci_bus_id=`echo $asics | awk '{print $2}'`
-		asic4_pci_bus_id=`echo $asics | awk '{print $1}'`
+		asic1_pci_bus_id=`echo $asics | awk '{print $1}'`
+		asic2_pci_bus_id=`echo $asics | awk '{print $2}'`
+		asic3_pci_bus_id=`echo $asics | awk '{print $3}'`
+		asic4_pci_bus_id=`echo $asics | awk '{print $4}'`
 		echo "$asic1_pci_bus_id" > "$config_path"/asic1_pci_bus_id
 		echo "$asic2_pci_bus_id" > "$config_path"/asic2_pci_bus_id
 		echo "$asic3_pci_bus_id" > "$config_path"/asic3_pci_bus_id
@@ -3750,8 +3750,8 @@ set_asic_pci_id()
 		echo -n "$asics" | grep -c '^' > "$config_path"/asic_num
 		[ -z "$asics" ] && return
 		# The order in which lspci reports the 8 ASICs has not been confirmed
-		# on hardware yet. They are taken as reported, unlike on HI194 where
-		# the order is reversed. Revisit once a system is available.
+		# on hardware yet. They are taken as reported, like on HI194. Revisit
+		# once a system is available.
 		asic_idx=1
 		for asic_pci_bus_id in $asics; do
 			echo "$asic_pci_bus_id" > "$config_path"/asic${asic_idx}_pci_bus_id
