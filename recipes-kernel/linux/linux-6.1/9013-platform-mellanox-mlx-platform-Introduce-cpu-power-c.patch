@@ -7,16 +7,17 @@ For GB and XDR systems:
  - Add a cpld attribute that triggers a cpu only power cycle.
    NVMe is power cycled too. The ASIC stays powered if
    perst_en is asserted before the trigger.
- - Use cpu power cycle as the default watchdog action on XDR
-   and L1 systems, with the type3 watchdog.
+ - Use cpu power cycle as the default watchdog action on L1
+   systems, with the type3 watchdog. XDR systems keep the reset
+   action: their CPLD watchdog has no cpu power cycle action.
 
 Signed-off-by: Ciju Rajan K <crajank@nvidia.com>
 ---
- drivers/platform/mellanox/mlx-platform.c | 91 +++++++++++++++++++++---
- 1 file changed, 80 insertions(+), 11 deletions(-)
+ drivers/platform/mellanox/mlx-platform.c | 83 ++++++++++++++++++++++--
+ 1 file changed, 76 insertions(+), 7 deletions(-)
 
 diff --git a/drivers/platform/mellanox/mlx-platform.c b/drivers/platform/mellanox/mlx-platform.c
-index b0bb74fba..51938f381 100644
+index b0bb74fba..bd4986b6f 100644
 --- a/drivers/platform/mellanox/mlx-platform.c
 +++ b/drivers/platform/mellanox/mlx-platform.c
 @@ -398,6 +398,8 @@
@@ -151,28 +152,6 @@ index b0bb74fba..51938f381 100644
  	mlxplat_i2c = &mlxplat_mlxcpld_i2c_ng_data;
  	mlxplat_regmap_config = &mlxplat_mlxcpld_regmap_config_rack_switch;
  	pm_power_off = mlxplat_poweroff;
-@@ -10059,8 +10127,8 @@ static int __init mlxplat_dmi_xdr_matched(const struct dmi_system_id *dmi)
- 	mlxplat_max_adap_num = MLXPLAT_CPLD_MAX_PHYS_ADAPTER_NUM;
- 	mlxplat_led = &mlxplat_xdr_led_data;
- 	mlxplat_fan = &mlxplat_xdr_fan_data;
--	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_set_type2); i++)
--		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_set_type2[i];
-+	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_pwr_cycle_set_type3); i++)
-+		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_pwr_cycle_set_type3[i];
- 	mlxplat_i2c = &mlxplat_mlxcpld_i2c_ng_data;
- 	mlxplat_regmap_config = &mlxplat_mlxcpld_regmap_config_ng400;
- 
-@@ -10080,8 +10148,8 @@ static int __init mlxplat_dmi_xdr_liq_matched(const struct dmi_system_id *dmi)
- 	mlxplat_led = &mlxplat_xdr_liq_led_data;
- 	mlxplat_regs_io = &mlxplat_default_ng_regs_io_data;
- 	mlxplat_fan = &mlxplat_xdr_fan_data;
--	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_set_type2); i++)
--		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_set_type2[i];
-+	for (i = 0; i < ARRAY_SIZE(mlxplat_mlxcpld_wd_pwr_cycle_set_type3); i++)
-+		mlxplat_wd_data[i] = &mlxplat_mlxcpld_wd_pwr_cycle_set_type3[i];
- 	mlxplat_i2c = &mlxplat_mlxcpld_i2c_ng_data;
- 	mlxplat_regmap_config = &mlxplat_mlxcpld_regmap_config_ng400;
- 
 @@ -10134,8 +10202,8 @@ static int __init mlxplat_dmi_l1_scale_out_switch_matched(const struct dmi_syste
  		mlxplat_fan = &mlxplat_l1_scale_out_fan_data;
  	}
