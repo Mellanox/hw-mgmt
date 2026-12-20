@@ -10,6 +10,7 @@ DEVTREE_FILE="${DEVTREE_FILE:-/var/run/hw-management/config/devtree}"
 FIRMWARE_BASE="${FIRMWARE_BASE:-/var/run/hw-management/firmware}"
 LOG_TAG="vr_model_version"
 I2C_BUS_OFFSET_FILE="/var/run/hw-management/config/i2c_bus_offset"
+BMC_TO_CPU_CTRL="${DPC_BMC_TO_CPU_CTRL:-/var/run/hw-management/system/bmc_to_cpu_ctrl}"
 
 # Register addresses for reading model and revision (defaults)
 PAGE_REG=0x00
@@ -663,6 +664,22 @@ show_voltmon_info_json()
     return 0
 }
 
+# Reading a VR selects its PMBus page with i2cset -f, so the BMC must own the bus first.
+check_bmc_i2c_ownership()
+{
+    local val
+
+    if [[ ! -f "$BMC_TO_CPU_CTRL" ]]; then
+        echo "Error: missing $BMC_TO_CPU_CTRL (take I2C ownership: echo 1 > $BMC_TO_CPU_CTRL)" >&2
+        return 1
+    fi
+    val=$(tr -d '[:space:]' < "$BMC_TO_CPU_CTRL" 2>/dev/null)
+    if [[ "$val" != "1" ]]; then
+        echo "Error: BMC does not own the I2C bus ($BMC_TO_CPU_CTRL=$val, need 1)" >&2
+        return 1
+    fi
+}
+
 # Main execution
 main()
 {
@@ -691,6 +708,8 @@ main()
                 ;;
         esac
     done
+
+    check_bmc_i2c_ownership || exit 1
 
     # If --show mode, display information and exit
     if [[ $show_mode -eq 1 ]]; then

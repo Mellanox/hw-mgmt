@@ -53,6 +53,9 @@ SYSTEM_REV_ID_FILE="${DPC_SYSTEM_REV_ID_FILE:-/var/run/hw-management/config/rev_
 SYSTEM_HID_FILE="${DPC_SYSTEM_HID_FILE:-/var/run/hw-management/config/hid}"
 BMC_TO_CPU_CTRL="${DPC_BMC_TO_CPU_CTRL:-/var/run/hw-management/system/bmc_to_cpu_ctrl}"
 PWR_DOWN_FILE="${DPC_PWR_DOWN_FILE:-/var/run/hw-management/system/pwr_down}"
+# An MPS update that wrote registers but did not reach STORE_USER leaves a marker here.
+DPC_UNSAVED_DIR="${DPC_UNSAVED_DIR:-/var/lib/hw-management-bmc/dpc-unsaved}"
+export DPC_UNSAVED_DIR
 
 # EXIT traps run after locals go out of scope under `set -u`.
 DPC_TMPDIR=""
@@ -63,7 +66,7 @@ DPC_ALLOW_ABSOLUTE=0
 DPC_DEVICES_PATH=""
 DPC_SKIP_IDENTICAL=1
 DPC_VERIFY_ONLY=0
-DPC_IGNORE_POWERON=0
+DPC_IGNORE_POWERON="${DPC_IGNORE_POWERON:-0}"
 DPC_ENTRY_STATUS=""
 DPC_ENTRY_HW_DEV=""
 DPC_ENTRY_CUR_MODEL=""
@@ -116,7 +119,8 @@ Options:
   --verify           Verify prerequisites (pkg/JSON layout, scripts, I2C) but do not update
                      Requires BMC I2C ownership (echo 1 > bmc_to_cpu_ctrl)
   --ignore-poweron   Flash even if the CPU/main domain is powered on (pwr_down != 1).
-                     BMC I2C ownership is still required.
+                     BMC I2C ownership is still required. DPC_IGNORE_POWERON=1 does the same.
+                     Renesas RESTORE_CFG is skipped in this mode (the rail may be regulating).
 
 JSON format matches hw-management-vr-dpc-update-all.sh:
   BomRecords[] (preferred; glob-match runtime BOM) or legacy top-level Devices[].
@@ -397,6 +401,10 @@ csv_expected_for_page_cmd() {
   local cmd_code="$3"
   local val_col
   case "$page" in
+    0[xX][0-9a-fA-F]*) page=$((page)) ;;
+    [0-9]*) page=$((10#$page)) ;;
+  esac
+  case "$page" in
     0) val_col=6 ;;
     1) val_col=9 ;;
     2) val_col=12 ;;
@@ -423,10 +431,9 @@ renesas_hex_expected_user_data() {
   local cmd="$2"
 
   awk -v wanted="$(dpc_tolower "$cmd")" '
-    function hb(c) {
-      if (c >= 97 && c <= 102) return c - 87
-      if (c >= 48 && c <= 57) return c - 48
-      return 0
+    function hb(c,   i) {
+      i = index("0123456789abcdef", c)
+      return (c != "" && i > 0) ? i - 1 : 0
     }
     function h2n(s) { return hb(substr(s, 1, 1)) * 16 + hb(substr(s, 2, 1)) }
     function word16(lo, hi) { return sprintf("0x%04x", h2n(lo) + h2n(hi) * 256) }
@@ -961,6 +968,10 @@ EOF
 
   if [ "$n_cur_model" = "$n_exp_model" ] && [ "$n_cur_rev" = "$n_exp_rev" ]; then
     DPC_ENTRY_STATUS="UP_TO_DATE"
+    if [ -f "$DPC_UNSAVED_DIR/${bus}-$(dpc_tolower "$addr")" ]; then
+      DPC_ENTRY_STATUS="NEEDS_UPDATE"
+      info "Bus $bus addr $addr: an earlier update was written but not stored, storing it now"
+    fi
   else
     DPC_ENTRY_STATUS="NEEDS_UPDATE"
   fi
@@ -1015,6 +1026,7 @@ show_cmd() {
 
   local read_vr="/usr/bin/hw-management-read-vr-model-version.sh"
   [ -f "$read_vr" ] || die "Missing required read-vr script: $read_vr"
+  check_bmc_i2c_ownership
 
   if [ "$json" -eq 1 ]; then
     exec bash "$read_vr" --show --json
@@ -1044,6 +1056,7 @@ read_vr_json_or_die() {
   local read_vr="/usr/bin/hw-management-read-vr-model-version.sh"
   local dt out
   [ -f "$read_vr" ] || die "Missing required read-vr script: $read_vr"
+  check_bmc_i2c_ownership
 
   dt="${DPC_DEVTREE_PATH:-${DEVTREE_FILE:-/var/run/hw-management/config/devtree}}"
   out="$(DEVTREE_FILE="$dt" bash "$read_vr" --show --json)" || die "read-vr failed: $read_vr --show --json"
@@ -1615,7 +1628,13 @@ EOF
       echo "${addr:-}" | grep -qE '^0x[0-9a-fA-F]{2}$' || { info "ERROR: Missing/invalid Addr for Renesas device[$i]: $addr"; fail=$((fail + 1)); i=$((i + 1)); continue; }
       updater="$(find_tool hw-management-vr-dpc-renesas-update.sh)" || die "Renesas updater not found"
       info "Updating device[$i]: Type=$device_type Bus=$bus Addr=${lookup_addr:-${addr:-}}"
-      if "$updater" flash -y -b "$bus" -a "$addr" -f "$config_file" -S "$DPC_RENESAS_RESTORE_CFG_ID"; then
+      # RESTORE_CFG must not run while the rail is regulating.
+      restore_args=(-S "$DPC_RENESAS_RESTORE_CFG_ID")
+      if [ "${DPC_IGNORE_POWERON:-0}" = "1" ]; then
+        restore_args=()
+        info "Skipping RESTORE_CFG (--ignore-poweron, the rail may be regulating); power cycle to load the new configuration"
+      fi
+      if "$updater" flash -y -b "$bus" -a "$addr" -f "$config_file" "${restore_args[@]}"; then
         ok=$((ok + 1))
       else
         rc=$?
@@ -1706,7 +1725,6 @@ apply_cmd() {
 
   DPC_SKIP_IDENTICAL=1
   DPC_VERIFY_ONLY=0
-  DPC_IGNORE_POWERON=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --skip-identical) shift ;;
