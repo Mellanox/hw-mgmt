@@ -82,12 +82,15 @@ EOF
 		sed "s#/usr/bin/hw-management-read-vr-model-version.sh#$WORK/fake_read_vr.sh#"
 	echo 'read_vr_json_or_die'
 } >"$WORK/entry_read.sh"
+# read_vr_json_or_die validates the reader output with `jq empty`; the CI image has no jq.
+mkdir "$WORK/jqstub"
+printf '#!/bin/sh\nexit 0\n' >"$WORK/jqstub/jq"; chmod +x "$WORK/jqstub/jq"
 echo 0 >"$WORK/ctrl"; rm -f "$WORK/reader_ran"
-bash "$WORK/entry_read.sh" >/dev/null 2>&1; rc=$?
+PATH="$WORK/jqstub:$PATH" bash "$WORK/entry_read.sh" >/dev/null 2>&1; rc=$?
 [[ $rc -ne 0 && ! -e "$WORK/reader_ran" ]] && ok "entry: reader not run while the CPU owns the bus" \
 	|| fail "entry: reader ran or rc=0 with bmc_to_cpu_ctrl=0 (rc=$rc)"
 echo 1 >"$WORK/ctrl"
-bash "$WORK/entry_read.sh" >/dev/null 2>&1; rc=$?
+PATH="$WORK/jqstub:$PATH" bash "$WORK/entry_read.sh" >/dev/null 2>&1; rc=$?
 [[ $rc -eq 0 && -e "$WORK/reader_ran" ]] && ok "entry: reader runs with bmc_to_cpu_ctrl=1" \
 	|| fail "entry: reader did not run with bmc_to_cpu_ctrl=1 (rc=$rc)"
 
