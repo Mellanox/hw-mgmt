@@ -1,0 +1,57 @@
+From dea0480dac16376f9daf42a9cfd343516808113e Mon Sep 17 00:00:00 2001
+From: Michael Shych <michaelsh@nvidia.com>
+Date: Sun, 20 Dec 2026 16:48:45 +0200
+Subject: [PATCH] x86/apic: Downstream: Dump AMD debug MSRs on lockup
+
+AMD debug microcode, patch level 0x0a40410c, records extra core state
+in the engineering MSRs C001_100E and C001_100F. Add them to the local
+APIC lockup dump, short and full.
+
+The MSRs are reserved on any other patch level, so they are read only
+when the core runs that level. Otherwise the dump prints the running
+microcode level instead.
+
+Off by default, like the rest of the dump: printed only with
+apic.lapic_dump=1.
+
+Signed-off-by: Michael Shych <michaelsh@nvidia.com>
+
+Upstream-Status: Pending [downstream: lockup diagnostics for AMD V3C48, not submitted]
+---
+ arch/x86/kernel/apic/apic.c | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/arch/x86/kernel/apic/apic.c b/arch/x86/kernel/apic/apic.c
+index 9652ea7da8f6..a181d6ebad4a 100644
+--- a/arch/x86/kernel/apic/apic.c
++++ b/arch/x86/kernel/apic/apic.c
+@@ -1796,6 +1796,8 @@ static void lapic_print_hist(unsigned int cpu, u64 now)
+ 	}
+ }
+ 
++#define LAPIC_DBG_UCODE	0x0a40410c
++
+ void arch_dump_cpu_irq_state(const char *why)
+ {
+ 	unsigned int cpu, nr_eilvt, i;
+@@ -1896,6 +1898,17 @@ void arch_dump_cpu_irq_state(const char *why)
+ 		 lapic_rdmsr(MSR_F17H_IRPERF), lapic_rdmsr(MSR_IA32_APERF),
+ 		 lapic_rdmsr(MSR_IA32_MPERF));
+ 
++	/*
++	 * C001_100E/C001_100F exist only in the AMD debug microcode; they are
++	 * reserved on any other patch level.
++	 */
++	if (cpu_data(cpu).microcode == LAPIC_DBG_UCODE)
++		pr_emerg("  dbg: C001_100E %llx C001_100F %llx\n",
++			 lapic_rdmsr(0xc001100e), lapic_rdmsr(0xc001100f));
++	else
++		pr_emerg("  dbg: ucode 0x%x != 0x%x, C001_100E/F not read\n",
++			 cpu_data(cpu).microcode, LAPIC_DBG_UCODE);
++
+ 	pr_emerg("  csd_pending=%s idle_tif=%08lx POLLING=%d NEED_RESCHED=%d\n",
+ 		 smp_call_pending(cpu) ? "yes" : "no", tif,
+ 		 !!test_bit(TIF_POLLING_NRFLAG, &tif),
+-- 
+2.47.3
+
