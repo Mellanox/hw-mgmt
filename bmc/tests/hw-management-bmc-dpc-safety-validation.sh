@@ -148,11 +148,20 @@ for pg in 1 01 0x01 0X1; do
 done
 check "csv page 0x00 selects the page 0 column" "0xaaaa" "$(bash "$WORK/pagefn.sh" "$WORK/pages.csv" 0x00 0xBA)"
 check "csv page 3 is rejected" "" "$(bash "$WORK/pagefn.sh" "$WORK/pages.csv" 3 0xBA)"
+# The page comes from the package: text after a number must not be evaluated as arithmetic.
+rm -f "$WORK/injected"
+got=$(bash "$WORK/pagefn.sh" "$WORK/pages.csv" "0x01+a[\$(touch $WORK/injected)]" 0xBA)
+[[ -z "$got" && ! -e "$WORK/injected" ]] && ok "csv page with a command in it is rejected, nothing runs" \
+	|| fail "csv page injection: got '$got', injected=$([[ -e "$WORK/injected" ]] && echo yes || echo no)"
+rm -f "$WORK/injected"
+got=$(bash "$WORK/pagefn.sh" "$WORK/pages.csv" "1+a[\$(touch $WORK/injected)]" 0xBA)
+[[ -z "$got" && ! -e "$WORK/injected" ]] && ok "decimal page with a command in it is rejected, nothing runs" \
+	|| fail "decimal page injection: got '$got'"
 
 # ── Infineon: OTP space before invalidation ──────────────────────────────────
 
 {
-	echo 'log_info() { :; }; log_error() { echo "error: $*"; }'
+	echo 'log_info() { :; }; log_error() { echo "error: $*"; }; log_warn() { echo "warn: $*"; }'
 	echo 'I2C_BUS=1; DEVICE_ADDR=0x40'
 	echo 'get_otp_partition_size_remaining() { echo "$REMAIN"; }'
 	echo '_read_section_crc_expected_from_params() { sed -n "s/^crc=//p" "$1"; }'
@@ -174,6 +183,11 @@ printf 'size=120\ncrc=0xAABBCCDD\n' >"$WORK/sec.params"
 check "section already current needs no OTP space" "rc=0" "$(REMAIN=0 DEV_CRC=0xaabbccdd bash "$WORK/otpfn.sh" "$WORK/sec.bin" | tail -n1)"
 got=$(REMAIN=0 DEV_CRC=0x11111111 bash "$WORK/otpfn.sh" "$WORK/sec.bin")
 [[ "$got" == *"insufficient"* ]] && ok "section with a different CRC is counted" || fail "section with a different CRC: '$got'"
+# flash -n only uses the scratchpad: a shortage is reported, the preview goes on.
+printf 'size=120\n' >"$WORK/sec.params"
+got=$(DRY_RUN=1 REMAIN=0 DEV_CRC= bash "$WORK/otpfn.sh" "$WORK/sec.bin")
+[[ "$got" == *"warn:"*"DRY_RUN"* && "$got" == *"rc=0" ]] && ok "flash -n: OTP shortage is a warning, not a stop" \
+	|| fail "flash -n with a full OTP: '$got'"
 
 # ── MPS updater: write protect and unsaved updates ───────────────────────────
 
@@ -201,6 +215,7 @@ args=(); w=0
 for a in "$@"; do [[ "$a" == -* ]] || args+=("$a"); done
 [[ "${args[3]-}" == w ]] && w=1
 reg=${args[2]}; st="$STATE"
+[[ -n "${FAIL_WP_READ:-}" ]] && (( reg == 0x10 )) && exit 1
 page=$(cat "$st/page" 2>/dev/null || echo 0)
 (( reg == 0x10 )) && page=0
 v=$(cat "$st/p${page}_$((reg))" 2>/dev/null || echo 0)
@@ -211,8 +226,8 @@ printf 'WP_VAL=0x00\n' >"$WORK/mps.conf"
 echo 1 >"$WORK/bus_ctrl"; echo 1 >"$WORK/pwr_down"
 
 run_mps() {
-	PATH="$WORK/bin:$PATH" STATE="$WORK/state" FAIL_STORE="${FAIL_STORE:-}" config_path="$WORK/cfg" DPC_I2C_DEV_DIR="$WORK/sys" \
-		DPC_BMC_TO_CPU_CTRL="$WORK/bus_ctrl" DPC_PWR_DOWN_FILE="$WORK/pwr_down" DPC_UNSAVED_DIR="$WORK/unsaved" \
+	PATH="$WORK/bin:$PATH" STATE="$WORK/state" FAIL_STORE="${FAIL_STORE:-}" FAIL_WP_READ="${FAIL_WP_READ:-}" config_path="$WORK/cfg" DPC_I2C_DEV_DIR="$WORK/sys" \
+		DPC_BMC_TO_CPU_CTRL="$WORK/bus_ctrl" DPC_PWR_DOWN_FILE="$WORK/pwr_down" DPC_UNSAVED_DIR="${UNSAVED_OVERRIDE:-$WORK/unsaved}" \
 		bash "$MPS" 28 mp29816 0 "$FIX/pkg_15col.csv" "$FIX/crc_bare" "$WORK/mps.conf" >"$WORK/mps.out" 2>&1
 	echo $?
 }
@@ -245,6 +260,21 @@ rm -f "$WORK/state/calls"
 check "MPS rerun with nothing pending: rc" "0" "$(run_mps)"
 store=$(awk '$2 == "STORE" {print NR; exit}' "$WORK/state/calls")
 [[ -z "$store" ]] && ok "MPS: no store when nothing is pending" || fail "MPS: stored with nothing to store"
+
+# The old WRITE_PROTECT value cannot be read: do not unlock, write nothing, leave no marker.
+rm -rf "$WORK/state" "$WORK/unsaved"/*; mkdir -p "$WORK/state"; echo 0 >"$WORK/state/page"; echo 0x20 >"$WORK/state/p0_16"
+check "MPS with an unreadable WRITE_PROTECT: rc" "1" "$(FAIL_WP_READ=1 run_mps)"
+wp_writes=$(awk '$1 == "0x10" {n++} END {print n+0}' "$WORK/state/calls")
+reg_writes=$(awk '$1 != "0x00" && $1 != "0x10" && $1 != "0x03" {n++} END {print n+0}' "$WORK/state/calls")
+check "MPS with an unreadable WRITE_PROTECT: nothing written" "0 0" "$wp_writes $reg_writes"
+[[ ! -e "$WORK/unsaved/28-0x66" ]] && ok "MPS: no marker when nothing was written" || fail "MPS: marker left although nothing was written"
+
+# No marker, no write: a failed store could not be recovered.
+rm -rf "$WORK/state"; mkdir -p "$WORK/state"; echo 0 >"$WORK/state/page"
+: >"$WORK/notadir"
+check "MPS with an unwritable marker directory: rc" "1" "$(UNSAVED_OVERRIDE="$WORK/notadir/x" run_mps)"
+reg_writes=$(awk '$1 != "0x00" && $1 != "0x10" && $1 != "0x03" {n++} END {print n+0}' "$WORK/state/calls" 2>/dev/null)
+check "MPS with an unwritable marker directory: nothing written" "0" "$reg_writes"
 
 echo
 if [[ $failures -eq 0 ]]; then

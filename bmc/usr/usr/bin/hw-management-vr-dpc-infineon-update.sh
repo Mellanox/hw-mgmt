@@ -1061,11 +1061,20 @@ check_otp_fits_sections() {
         need=$((need + $(_section_otp_bytes "$bin" "${bin%.bin}.params")))
     done
     [ "$need" -gt 0 ] || return 0
+    # -n (DRY_RUN) never uploads or invalidates: report a shortage but let the scratchpad checks run.
     remaining=$(get_otp_partition_size_remaining $I2C_BUS $DEVICE_ADDR) || {
+        if [ "${DRY_RUN:-0}" -eq 1 ]; then
+            log_warn "[DRY_RUN] Cannot read OTP space remaining"
+            return 0
+        fi
         log_error "Cannot read OTP space remaining; nothing invalidated"
         return 1
     }
     if [ "$remaining" -lt "$need" ]; then
+        if [ "${DRY_RUN:-0}" -eq 1 ]; then
+            log_warn "[DRY_RUN] OTP space insufficient: sections to upload need $need bytes, $remaining remaining; a real flash would stop"
+            return 0
+        fi
         log_error "OTP space insufficient: sections to upload need $need bytes, $remaining remaining; nothing invalidated"
         return 1
     fi

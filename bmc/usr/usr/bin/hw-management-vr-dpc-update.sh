@@ -934,11 +934,10 @@ unsaved_marker()
 	echo "$UNSAVED_DIR/${I2C_BUS}-${dev_addr,,}"
 }
 
+# Without the marker a failed STORE_USER cannot be recovered by a retry, so do not write.
 mark_unsaved()
 {
-	if ! { mkdir -p "$UNSAVED_DIR" && date +%s > "$(unsaved_marker)"; } 2>/dev/null; then
-		log_info "Warning: cannot write the unsaved-update marker in $UNSAVED_DIR"
-	fi
+	{ mkdir -p "$UNSAVED_DIR" && date +%s > "$(unsaved_marker)"; } 2>/dev/null
 }
 
 clear_unsaved()
@@ -951,14 +950,18 @@ clear_unsaved()
 unlock_write_protect()
 {
 	i2c_cmd i2cset -y -f "$I2C_BUS" "$dev_addr" "$PAGE" "0x00" || return 1
-	WP_ORIG=$(i2cget -y -f "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" 2>/dev/null) || WP_ORIG=""
+	# Without the old value it cannot be restored, so do not unlock.
+	WP_ORIG=$(i2cget -y -f "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" 2>/dev/null) || return 1
+	cfg_to_int "$WP_ORIG" >/dev/null || return 1
 	i2c_cmd i2cset -f -y "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" "$WP_VAL" b
 }
 
 restore_write_protect()
 {
+	local orig new
 	[[ -n "$WP_ORIG" ]] || return 0
-	(( WP_ORIG == WP_VAL )) 2>/dev/null && return 0
+	orig=$(cfg_to_int "$WP_ORIG") && new=$(cfg_to_int "$WP_VAL") || return 0
+	[[ "$orig" -eq "$new" ]] && return 0
 	i2c_cmd i2cset -y -f "$I2C_BUS" "$dev_addr" "$PAGE" "0x00" &&
 		i2c_cmd i2cset -f -y "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" "$WP_ORIG" b ||
 		log_info "Warning: failed to restore WRITE_PROTECT $WP_ORIG"
@@ -1016,9 +1019,12 @@ main()
 	# Gate power/ownership only once a write is actually required.
 	check_vr_programming_safety
 
-	unlock_write_protect || error_exit "Failed to remove write protect"
+	mark_unsaved || error_exit "Cannot write the unsaved-update marker in $UNSAVED_DIR (set DPC_UNSAVED_DIR to a writable directory)"
+	unlock_write_protect || {
+		[[ "$had_unsaved" -eq 1 ]] || clear_unsaved
+		error_exit "Failed to remove write protect"
+	}
 	trap restore_write_protect EXIT
-	mark_unsaved
 
 	# Compare and flash device.
 	fix_count=$(compare_and_flash_device) || error_exit "Device flashing failed (invalid CSV values or register write errors)"
