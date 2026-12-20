@@ -400,10 +400,12 @@ csv_expected_for_page_cmd() {
   local page="$2"
   local cmd_code="$3"
   local val_col
-  case "$page" in
-    0[xX][0-9a-fA-F]*) page=$((page)) ;;
-    [0-9]*) page=$((10#$page)) ;;
-  esac
+  # The page comes from the package config; convert only a whole number, never evaluate other text.
+  if [[ "$page" =~ ^0[xX][0-9a-fA-F]+$ ]]; then
+    page=$((page))
+  elif [[ "$page" =~ ^[0-9]+$ ]]; then
+    page=$((10#$page))
+  fi
   case "$page" in
     0) val_col=6 ;;
     1) val_col=9 ;;
