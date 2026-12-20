@@ -1,92 +1,152 @@
 {
     "swb": [
         {
-            "key": "mp2891_0",
-            "spec": "mp2891 0x62 24 voltmon1"
+            "key": "24c512_0",
+            "spec": "24c512 0x51 26 swb_info"
         },
         {
-            "key": "mp2891_1",
-            "spec": "mp2891 0x63 24 voltmon2"
+            "key": "mp29816_0",
+            "spec": "mp29816 0x61 24 voltmon1"
         },
         {
-            "key": "mp2891_2",
-            "spec": "mp2891 0x64 24 voltmon3"
+            "key": "mp29816_1",
+            "spec": "mp29816 0x62 24 voltmon2"
         },
         {
-            "key": "mp2891_3",
-            "spec": "mp2891 0x65 24 voltmon4"
+            "key": "mp29816_2",
+            "spec": "mp29816 0x63 24 voltmon3"
         },
         {
-            "key": "mp2891_4",
-            "spec": "mp2891 0x66 24 voltmon5"
+            "key": "mp29816_3",
+            "spec": "mp29816 0x64 24 voltmon4"
         },
         {
-            "key": "mp2891_5",
-            "spec": "mp2891 0x67 24 voltmon6"
+            "key": "mp29816_4",
+            "spec": "mp29816 0x65 24 voltmon5"
         },
         {
-            "key": "mp2891_6",
-            "spec": "mp2891 0x68 24 voltmon7"
+            "key": "mp29816_5",
+            "spec": "mp29816 0x66 24 voltmon6"
         },
         {
-            "key": "mp2891_7",
-            "spec": "mp2891 0x69 24 voltmon8"
+            "key": "mp29816_6",
+            "spec": "mp29816 0x67 24 voltmon7"
         },
         {
-            "key": "mp2891_8",
-            "spec": "mp2891 0x6a 25 voltmon9"
+            "key": "mp29816_7",
+            "spec": "mp29816 0x6a 24 voltmon8"
         },
         {
-            "key": "mp2891_9",
-            "spec": "mp2891 0x6c 25 voltmon10"
+            "key": "mp29816_8",
+            "spec": "mp29816 0x60 25 voltmon9"
         },
         {
-            "key": "mp2891_10",
-            "spec": "mp2891 0x6e 25 voltmon11"
+            "key": "mp29816_9",
+            "spec": "mp29816 0x61 25 voltmon10"
+        },
+        {
+            "key": "mp29816_10",
+            "spec": "mp29816 0x62 25 voltmon11"
+        },
+        {
+            "key": "mp29816_11",
+            "spec": "mp29816 0x63 25 voltmon12"
+        },
+        {
+            "key": "mp29816_12",
+            "spec": "mp29816 0x64 25 voltmon13"
+        },
+        {
+            "key": "mp29816_13",
+            "spec": "mp29816 0x65 25 voltmon14"
+        },
+        {
+            "key": "mp29816_14",
+            "spec": "mp29816 0x66 25 voltmon15"
+        },
+        {
+            "key": "mp29816_15",
+            "spec": "mp29816 0x67 25 voltmon16"
+        },
+        {
+            "key": "mp29816_16",
+            "spec": "mp29816 0x68 25 voltmon17"
+        },
+        {
+            "key": "mp29816_17",
+            "spec": "mp29816 0x69 25 voltmon18"
         },
         {
             "key": "xdpe1a2g7_0",
-            "spec": "xdpe1a2g7 0x62 24 voltmon1"
+            "spec": "xdpe1a2g7 0x61 24 voltmon1"
         },
         {
             "key": "xdpe1a2g7_1",
-            "spec": "xdpe1a2g7 0x63 24 voltmon2"
+            "spec": "xdpe1a2g7 0x62 24 voltmon2"
         },
         {
             "key": "xdpe1a2g7_2",
-            "spec": "xdpe1a2g7 0x64 24 voltmon3"
+            "spec": "xdpe1a2g7 0x63 24 voltmon3"
         },
         {
             "key": "xdpe1a2g7_3",
-            "spec": "xdpe1a2g7 0x65 24 voltmon4"
+            "spec": "xdpe1a2g7 0x64 24 voltmon4"
         },
         {
             "key": "xdpe1a2g7_4",
-            "spec": "xdpe1a2g7 0x66 24 voltmon5"
+            "spec": "xdpe1a2g7 0x65 24 voltmon5"
         },
         {
             "key": "xdpe1a2g7_5",
-            "spec": "xdpe1a2g7 0x67 24 voltmon6"
+            "spec": "xdpe1a2g7 0x66 24 voltmon6"
         },
         {
             "key": "xdpe1a2g7_6",
-            "spec": "xdpe1a2g7 0x68 24 voltmon7"
+            "spec": "xdpe1a2g7 0x67 24 voltmon7"
         },
         {
             "key": "xdpe1a2g7_7",
-            "spec": "xdpe1a2g7 0x69 24 voltmon8"
+            "spec": "xdpe1a2g7 0x6a 24 voltmon8"
         },
         {
             "key": "xdpe1a2g7_8",
-            "spec": "xdpe1a2g7 0x6a 25 voltmon9"
+            "spec": "xdpe1a2g7 0x61 25 voltmon9"
         },
         {
             "key": "xdpe1a2g7_9",
-            "spec": "xdpe1a2g7 0x6c 25 voltmon10"
+            "spec": "xdpe1a2g7 0x62 25 voltmon10"
         },
         {
             "key": "xdpe1a2g7_10",
-            "spec": "xdpe1a2g7 0x6e 25 voltmon11"
+            "spec": "xdpe1a2g7 0x63 25 voltmon11"
+        },
+        {
+            "key": "xdpe1a2g7_11",
+            "spec": "xdpe1a2g7 0x64 25 voltmon12"
+        },
+        {
+            "key": "xdpe1a2g7_12",
+            "spec": "xdpe1a2g7 0x65 25 voltmon13"
+        },
+        {
+            "key": "xdpe1a2g7_13",
+            "spec": "xdpe1a2g7 0x66 25 voltmon14"
+        },
+        {
+            "key": "xdpe1a2g7_14",
+            "spec": "xdpe1a2g7 0x67 25 voltmon15"
+        },
+        {
+            "key": "xdpe1a2g7_15",
+            "spec": "xdpe1a2g7 0x68 25 voltmon16"
+        },
+        {
+            "key": "xdpe1a2g7_16",
+            "spec": "xdpe1a2g7 0x69 25 voltmon17"
+        },
+        {
+            "key": "xdpe1a2g7_17",
+            "spec": "xdpe1a2g7 0x6a 25 voltmon18"
         }
     ],
     "platform": [
@@ -143,6 +203,24 @@
         {
             "key": "24c02_0",
             "spec": "24c02 0x50 22 eeprom"
+        }
+    ],
+    "port": [
+        {
+            "key": "mp29816_0",
+            "spec": "mp29816 0x68 24 voltmon19"
+        },
+        {
+            "key": "mp29816_1",
+            "spec": "mp29816 0x69 24 voltmon20"
+        },
+        {
+            "key": "xdpe1a2g7_0",
+            "spec": "xdpe1a2g7 0x68 24 voltmon19"
+        },
+        {
+            "key": "xdpe1a2g7_1",
+            "spec": "xdpe1a2g7 0x69 24 voltmon20"
         }
     ]
 }
