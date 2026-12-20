@@ -2189,7 +2189,11 @@ main() {
     # EXIT: a Ctrl-C during the confirm prompt or a long sleep (poll/wait) could otherwise
     # leave the kernel i2c driver unbound on a live power rail.
     if [ "$MODE" != "unbind" ] && [ "$MODE" != "rebind" ]; then
-        trap 'rebind_driver_if_unbound' EXIT INT TERM HUP
+        # Signals must stop the flash: exit and let the EXIT trap rebind.
+        trap 'rebind_driver_if_unbound' EXIT
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        trap 'exit 129' HUP
     fi
 
     case "$MODE" in

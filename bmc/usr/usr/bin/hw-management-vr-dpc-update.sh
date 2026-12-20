@@ -46,6 +46,11 @@ CRC_EXP[0]=""
 CRC_EXP[1]=""
 CRC_EXP_COUNT=0
 FORCE_UPDATE=0
+WP_ORIG=""
+had_unsaved=0
+# Registers written but not yet stored (a failed or interrupted STORE_USER) leave a marker
+# here, so a retry stores them even when every register already matches.
+UNSAVED_DIR="${DPC_UNSAVED_DIR:-/var/lib/hw-management-bmc/dpc-unsaved}"
 
 # Error handling function.
 error_exit()
@@ -299,7 +304,7 @@ validate_inputs()
 	CONFIG_FILE="$6"
 
 	# Validate I2C bus exists.
-	if [[ ! -d "/sys/class/i2c-dev/i2c-$I2C_BUS" ]]; then
+	if [[ ! -d "${DPC_I2C_DEV_DIR:-/sys/class/i2c-dev}/i2c-$I2C_BUS" ]]; then
 		error_exit "I2C bus not found: $I2C_BUS"
 	fi
 
@@ -894,8 +899,8 @@ compare_and_flash_device()
 # Refuse programming unless BMC owns the I2C bus and main power is down.
 check_vr_programming_safety()
 {
-	local bus_ctrl="/var/run/hw-management/system/bmc_to_cpu_ctrl"
-	local pwr_down="/var/run/hw-management/system/pwr_down"
+	local bus_ctrl="${DPC_BMC_TO_CPU_CTRL:-/var/run/hw-management/system/bmc_to_cpu_ctrl}"
+	local pwr_down="${DPC_PWR_DOWN_FILE:-/var/run/hw-management/system/pwr_down}"
 	local val
 
 	if [[ ! -f "$bus_ctrl" ]]; then
@@ -924,6 +929,41 @@ check_vr_programming_safety()
 }
 
 # Main execution.
+unsaved_marker()
+{
+	echo "$UNSAVED_DIR/${I2C_BUS}-${dev_addr,,}"
+}
+
+mark_unsaved()
+{
+	if ! { mkdir -p "$UNSAVED_DIR" && date +%s > "$(unsaved_marker)"; } 2>/dev/null; then
+		log_info "Warning: cannot write the unsaved-update marker in $UNSAVED_DIR"
+	fi
+}
+
+clear_unsaved()
+{
+	rm -f "$(unsaved_marker)"
+}
+
+# Register writes fail while WRITE_PROTECT is set, so remove it before the first write.
+# The previous value is put back on exit, after STORE_USER.
+unlock_write_protect()
+{
+	i2c_cmd i2cset -y -f "$I2C_BUS" "$dev_addr" "$PAGE" "0x00" || return 1
+	WP_ORIG=$(i2cget -y -f "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" 2>/dev/null) || WP_ORIG=""
+	i2c_cmd i2cset -f -y "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" "$WP_VAL" b
+}
+
+restore_write_protect()
+{
+	[[ -n "$WP_ORIG" ]] || return 0
+	(( WP_ORIG == WP_VAL )) 2>/dev/null && return 0
+	i2c_cmd i2cset -y -f "$I2C_BUS" "$dev_addr" "$PAGE" "0x00" &&
+		i2c_cmd i2cset -f -y "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" "$WP_ORIG" b ||
+		log_info "Warning: failed to restore WRITE_PROTECT $WP_ORIG"
+}
+
 main()
 {
 	FORCE_UPDATE=0
@@ -944,6 +984,7 @@ main()
 	# Get device address.
 	dev_addr=$(get_device_address)
 	log_info "Device address: $dev_addr"
+	[[ -f "$(unsaved_marker)" ]] && had_unsaved=1
 
 	# Validate revisions.
 	validate_revisions
@@ -959,6 +1000,8 @@ main()
 		if validate_crc; then
 			if [[ "$FORCE_UPDATE" -eq 1 ]]; then
 				log_info "CRC validation passed - --force proceeding with update"
+			elif [[ "$had_unsaved" -eq 1 ]]; then
+				log_info "CRC validation passed - an earlier update was not stored, proceeding"
 			else
 				log_info "CRC validation passed - no update needed"
 				exit 0
@@ -973,13 +1016,18 @@ main()
 	# Gate power/ownership only once a write is actually required.
 	check_vr_programming_safety
 
+	unlock_write_protect || error_exit "Failed to remove write protect"
+	trap restore_write_protect EXIT
+	mark_unsaved
+
 	# Compare and flash device.
 	fix_count=$(compare_and_flash_device) || error_exit "Device flashing failed (invalid CSV values or register write errors)"
 
-	# Store to RAM if fixes were made.
-	if [[ "$fix_count" -gt 0 ]]; then
+	# Store to NVM if fixes were made, or if an earlier run wrote registers and did not store them.
+	if [[ "$fix_count" -gt 0 || "$had_unsaved" -eq 1 ]]; then
 		log_info "Storing changes to device..."
 		store_user || error_exit "Failed to store changes"
+		clear_unsaved
 		log_info "Successfully updated $fix_count registers"
 
 		# Update counter of flashed voltage regulators.
@@ -991,6 +1039,7 @@ main()
 			echo "$vr_counter" > "$config_path/vr_updated_counter"
 		fi
 	else
+		clear_unsaved
 		log_info "No changes needed"
 	fi
 
