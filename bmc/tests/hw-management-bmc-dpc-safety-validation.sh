@@ -25,7 +25,6 @@ READ_VR="$BIN/hw-management-read-vr-model-version.sh"
 MPS="$BIN/hw-management-vr-dpc-update.sh"
 INF="$BIN/hw-management-vr-dpc-infineon-update.sh"
 REN="$BIN/hw-management-vr-dpc-renesas-update.sh"
-FIX="$SCRIPT_DIR/fixtures/dpc"
 
 failures=0
 ok()   { echo "OK: $*"; }
@@ -37,6 +36,10 @@ check() {
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+FIX="$WORK/fix"
+mkdir "$FIX"
+. "$SCRIPT_DIR/hw-management-bmc-dpc-test-lib.sh"
+dpc_write_fixtures "$FIX"
 
 # Top-level function bodies of a script (the scripts run main when sourced).
 extract_fn() {
