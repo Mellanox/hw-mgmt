@@ -11,9 +11,9 @@ Signed-off-by: Felix Radensky <fradensky@nvidia.com>
  drivers/platform/mellanox/Kconfig          |  10 +
  drivers/platform/mellanox/Makefile         |   1 +
  drivers/platform/mellanox/nvsw-core.c      |   8 +
- drivers/platform/mellanox/nvsw-host-nvl7.c | 758 +++++++++++++++++++++
+ drivers/platform/mellanox/nvsw-host-nvl7.c | 748 +++++++++++++++++++++
  drivers/platform/mellanox/nvsw.h           |   6 +
- 5 files changed, 783 insertions(+)
+ 5 files changed, 773 insertions(+)
  create mode 100644 drivers/platform/mellanox/nvsw-host-nvl7.c
 
 diff --git a/drivers/platform/mellanox/Kconfig b/drivers/platform/mellanox/Kconfig
@@ -82,10 +82,10 @@ index cae5fa675..edac07aa1 100644
  	case NVSW_REG_VR1_ALERT_MASK_OFFSET:
 diff --git a/drivers/platform/mellanox/nvsw-host-nvl7.c b/drivers/platform/mellanox/nvsw-host-nvl7.c
 new file mode 100644
-index 000000000..484f68154
+index 000000000..4455bf127
 --- /dev/null
 +++ b/drivers/platform/mellanox/nvsw-host-nvl7.c
-@@ -0,0 +1,758 @@
+@@ -0,0 +1,748 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +/*
 + * Nvidia NVL7 host platform driver
@@ -510,16 +510,6 @@ index 000000000..484f68154
 +		.label = "status:amber",
 +		.reg = NVSW_REG_LED1_OFFSET,
 +		.mask = NVSW_LED_LO_NIBBLE_MASK,
-+	},
-+	{
-+		.label = "power:green",
-+		.reg = NVSW_REG_LED1_OFFSET,
-+		.mask = NVSW_LED_HI_NIBBLE_MASK,
-+	},
-+	{
-+		.label = "power:amber",
-+		.reg = NVSW_REG_LED1_OFFSET,
-+		.mask = NVSW_LED_HI_NIBBLE_MASK,
 +	},
 +	{
 +		.label = "uid:blue",
