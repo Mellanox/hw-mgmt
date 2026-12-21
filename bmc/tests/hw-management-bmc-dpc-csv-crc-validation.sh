@@ -15,9 +15,12 @@
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 script="${1:-$here/../usr/usr/bin/hw-management-vr-dpc-update.sh}"
-fix="$here/fixtures/dpc"
 work="$(mktemp -d)" || exit 2
 trap 'rm -rf "$work"' EXIT
+fix="$work/fix"
+mkdir "$fix"
+. "$here/hw-management-bmc-dpc-test-lib.sh"
+dpc_write_fixtures "$fix"
 
 pass=0
 fail=0
