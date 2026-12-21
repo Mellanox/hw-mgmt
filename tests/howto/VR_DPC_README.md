@@ -95,6 +95,17 @@ hw-management-vr-dpc-infineon-update.sh flash -y -b <bus> -a <addr> -f <file>
 
 I2C page changes use direct `i2cset` argv (no `eval`).
 
+## MPS updater: write protect and interrupted updates
+
+- `hw-management-vr-dpc-update.sh` reads `WRITE_PROTECT`, writes `WP_VAL` before
+  the first register write and puts the previous value back on exit. If the
+  previous value cannot be read, nothing is written.
+- Before the register writes it leaves a marker in `DPC_UNSAVED_DIR`
+  (`<bus>-<addr>`), removed after `STORE_USER`. If the store fails or the run
+  is interrupted, the marker stays: the next run stores the registers even
+  when they all match, and `hw-management-dpc-update.sh` does not skip the
+  device as up-to-date.
+
 ## Environment / debug
 
 | Variable | Used by | Purpose |
@@ -103,6 +114,7 @@ I2C page changes use direct `i2cset` argv (no `eval`).
 | `DPC_TOOLS_PATHS` | `hw-management-dpc-update.sh` | Extra directories to find updater scripts |
 | `DPC_DEVTREE_PATH` | `hw-management-dpc-update.sh` | Devtree for I2C verify |
 | `DEVTREE_FILE` | `read-vr-model-version.sh` | Override devtree path |
+| `DPC_UNSAVED_DIR` | `hw-management-dpc-update.sh`, `hw-management-vr-dpc-update.sh` | Directory of the unsaved-update markers (default `/var/lib/hw-management/dpc-unsaved`) |
 
 ## Dependencies
 
@@ -125,6 +137,8 @@ not require `hw-management-vr-dpc-infineon-update.sh` at validate time.
 
 ## Changelog (this README)
 
+- **2026-12:** MPS write protect handling and unsaved-update marker; xdpe1a2g7b
+  version read from USER_DATA.
 - **2026-08:** Clarify absolute JSON `Bus`; link both example JSON files.
 - **2026-06:** Initial overview for V.7.0040.4500_BR VR port (package entrypoint,
   skip-identical Infineon targets, tool chain, read-vr JSON bus).
