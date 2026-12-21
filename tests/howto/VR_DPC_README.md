@@ -86,8 +86,9 @@ hw-management-vr-dpc-infineon-update.sh flash -y -b <bus> -a <addr> -f <file>
 
 - Table: `hw-management-read-vr-model-version.sh --show`
 - JSON (one array element per devtree VR): `--show --json`
-- **xdpe1a2g7b:** reads PMBUS MFR model/revision (`0x9a` / `0x9b`, page 0,
-  SMBus block byte offset 1) via `i2ctransfer` — not plain `i2cget word`.
+- **xdpe1a2g7b:** reads the DPC model/revision from USER_DATA_01/USER_DATA_00
+  (`0xb1` / `0xb0`, page 0, SMBus block byte offset 1) via `i2ctransfer` — not
+  plain `i2cget word`. These are the fields the package target is taken from.
 - JSON `bus` is the **absolute** I2C bus (devtree bus + `i2c_bus_offset` when
   configured). Match DPC JSON / verify output using `bus`, `device_name`, and
   `address`.
