@@ -1,4 +1,47 @@
 ================================================================================
+- V.7.0070.2014
+- Mon, 21 Dec 2026
+--------------------------------------------------------------------------------
+
+- New features
+    - 
+
+- Bug fixes
+    - #5211389, hw-mgmt: patches: 6.1-6.12: Add AMD debug MSRs to local APIC lockup dump, e13e740
+    - #N/A, Update changelog and release notes for V.7.0070.2013, b1b21ee
+    - #N/A, hw-mgmt: patches: 6.1-6.12: Add Upstream-Status to APIC lockup dump patch (#3356), 481d453
+    - #5211389, hw-mgmt: patches: 6.1-6.12: Add local APIC state dump on lockup (#3347), 9d06e68
+    - #5434341, hw-mgmt: scripts: Fix 0 RPM / 0C on SPC1 after service restart (#3332), c72076b
+    - #5484355, hw-mgmt: scripts: Don't log ERR from find_i2c_bus after hw-management stop (#3276) (#3317), 77d348d
+    - #5486241, hw-mgmt: scripts: Fix ASIC chipup retry delay (#3318), 71021f4
+    - #5484346, hw-mgmt: scripts: Lower "already active" log level to warning (#3322), 37cc74b
+    - #5376410, hw-mgmt: scripts: Drop error to syslog on PWM mlxreg write (#3339), 3f11846
+    - #N/A, Update changelog and release notes for V.7.0070.2012, 019f781
+    - #5499684, hw-mgmt: scripts: Keep the BMC login service active once it is done, 4bfabb3
+    - #5332862, hw-mgmt: BMC: Watchdog reset cause for V.7.0070.2000_BR (#3304), da09261
+    - #N/A, Update changelog and release notes for V.7.0070.2011, 7d76767
+    - #N/A, hw-mgmt: patches: 6.12: Fix SONiC integration issues for 7.0070.2010 (#3316), 8596598
+    - #N/A, Revert "hw-mgmt: scripts: Lower "already active" log level to warning (#3274)" (#3315), a8f1c58
+    - #5484346, hw-mgmt: scripts: Lower "already active" log level to warning (#3274), d008f08
+    - #N/A, Update changelog and release notes for V.7.0070.2010, f81e557
+    - #5342844, hw-mgmt: scripts: Skip missing SimX overlay files (#3306), ee978f9
+    - #0389827, Revert "hw-mgmt: patches: 6.1-6.12: Add local APIC state dump on lockup" (#3308), bb7cc84
+    - #5211389, hw-mgmt: patches: 6.1-6.12: Add local APIC state dump on lockup, 0b0e9e9
+
+- Kernel Patches for New Features:
+    - 
+
+- For detailed patch list: Please view: https://github.com/Mellanox/hw-mgmt/blob/V.7.0070.2014/recipes-kernel/linux/Patch_Status_Table.txt
+
+- Known issues and limitations:
+    - Systems like sn2700 which contain delta 460 PSU may have "Error getting sensor data: dps460/#25: Can't read"
+      which is a temporary inaccessibility of certain alarm attributes read from the PSU.
+    - Systems may show a message of WARNING kernel: … supply vcc not found, using dummy regulator"
+    - Systems SN2010, SN2100, SN2410, SN2700 and SN2740 (and their "-B" variants) require the following flag in kernel cmdline:
+      "acpi_enforce_resources=lax acpi=noirq".
+
+
+================================================================================
 - V.7.0070.2013
 - Thu, 17 Dec 2026
 --------------------------------------------------------------------------------
