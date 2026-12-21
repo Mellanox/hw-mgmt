@@ -4645,8 +4645,9 @@ case $ACTION in
 		do_start
 		# In SPC1/SPC2 switches that uses minimal driver, re-storing the state
 		# of asic chipup for the restart scenario. Restore only if the SDK is
-		# still up; otherwise leave chipup to the sxcore add event (SDK init).
-		check_asic_chipup_status && check_sdk_asic_started 0 && do_chip_up_down 1 1
+		# still up or on autochipup OSes; otherwise leave chipup to the sxcore
+		# add event (SDK init).
+		check_asic_chipup_status && check_asic_chipup_restore_allowed && do_chip_up_down 1 1
 	;;
 	stop)
 		if [ -d /var/run/hw-management ]; then
@@ -4774,8 +4775,9 @@ case $ACTION in
 		fi
 		# In SPC1/SPC2 switches that uses minimal driver, re-storing the state
 		# of asic chipup for the restart scenario. Restore only if the SDK is
-		# still up; otherwise leave chipup to the sxcore add event (SDK init).
-		check_asic_chipup_status && check_sdk_asic_started 0 && do_chip_up_down 1 1
+		# still up or on autochipup OSes; otherwise leave chipup to the sxcore
+		# add event (SDK init).
+		check_asic_chipup_status && check_asic_chipup_restore_allowed && do_chip_up_down 1 1
 	;;
 	reset-cause)
 		for f in $system_path/reset_*;
