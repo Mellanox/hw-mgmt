@@ -42,6 +42,11 @@ CRC_READ[0]=0x0
 CRC_READ[1]=0x0
 CRC_EXP[0]=""
 CRC_EXP[1]=""
+WP_ORIG=""
+had_unsaved=0
+# Registers written but not yet stored (a failed or interrupted STORE_USER) leave a marker
+# here, so a retry stores them even when every register already matches.
+UNSAVED_DIR="${DPC_UNSAVED_DIR:-/var/lib/hw-management/dpc-unsaved}"
 
 # Error handling function.
 error_exit()
@@ -301,7 +306,7 @@ validate_inputs()
 	CONFIG_FILE="$6"
 
 	# Validate I2C bus exists.
-	if [[ ! -d "/sys/class/i2c-dev/i2c-$I2C_BUS" ]]; then
+	if [[ ! -d "${DPC_I2C_DEV_DIR:-/sys/class/i2c-dev}/i2c-$I2C_BUS" ]]; then
 		error_exit "I2C bus not found: $I2C_BUS"
 	fi
 
@@ -489,7 +494,8 @@ validate_revisions()
 	# Process substitution (not a pipe) so return exits this function, not a subshell.
 	# Vendor CSVs may carry columns past page 2 (e.g. MP29816 Page4); collect
 	# them in 'extra' so they do not end up appended to p2_val.
-	while IFS=, read -r dev_addr cmd_code wr \
+	# Own names for the CSV columns: dev_addr is the global device address.
+	while IFS=, read -r _ cmd_code _ \
 		p0_name p0_byte p0_val \
 		p1_name p1_byte p1_val \
 		p2_name p2_byte p2_val extra
@@ -548,6 +554,11 @@ validate_crc()
 
 	# Get CRC from device.
 	store_user || error_exit "Failed to store user settings"
+	# This store also covers registers an earlier run wrote and did not store.
+	if [[ "$had_unsaved" -eq 1 ]]; then
+		clear_unsaved
+		had_unsaved=0
+	fi
 	read_crc_from_device || error_exit "Failed to read CRC from device"
 
 	sleep 0.1
@@ -751,6 +762,44 @@ compare_and_flash_device()
 	echo "$fix_count"
 }
 
+unsaved_marker()
+{
+	echo "$UNSAVED_DIR/${I2C_BUS}-${dev_addr,,}"
+}
+
+# Without the marker a failed STORE_USER cannot be recovered by a retry, so do not write.
+mark_unsaved()
+{
+	{ mkdir -p "$UNSAVED_DIR" && date +%s > "$(unsaved_marker)"; } 2>/dev/null
+}
+
+clear_unsaved()
+{
+	rm -f "$(unsaved_marker)"
+}
+
+# Register writes fail while WRITE_PROTECT is set, so remove it before the first write.
+# The previous value is put back on exit, after STORE_USER.
+unlock_write_protect()
+{
+	i2c_cmd i2cset -y -f "$I2C_BUS" "$dev_addr" "$PAGE" "0x00" || return 1
+	# Without the old value it cannot be restored, so do not unlock.
+	WP_ORIG=$(i2cget -y -f "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" 2>/dev/null) || return 1
+	cfg_to_int "$WP_ORIG" >/dev/null || return 1
+	i2c_cmd i2cset -f -y "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" "$WP_VAL" bp
+}
+
+restore_write_protect()
+{
+	local orig new
+	[[ -n "$WP_ORIG" ]] || return 0
+	orig=$(cfg_to_int "$WP_ORIG") && new=$(cfg_to_int "$WP_VAL") || return 0
+	[[ "$orig" -eq "$new" ]] && return 0
+	i2c_cmd i2cset -y -f "$I2C_BUS" "$dev_addr" "$PAGE" "0x00" &&
+		i2c_cmd i2cset -f -y "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" "$WP_ORIG" bp ||
+		log_info "Warning: failed to restore WRITE_PROTECT $WP_ORIG"
+}
+
 # Main execution.
 main()
 {
@@ -765,6 +814,7 @@ main()
 	# Get device address.
 	dev_addr=$(get_device_address)
 	log_info "Device address: $dev_addr"
+	[[ -f "$(unsaved_marker)" ]] && had_unsaved=1
 
 	# Validate revisions.
 	validate_revisions
@@ -774,6 +824,10 @@ main()
 		log_info "Revision validation failed - exiting"
 		exit 1
 	fi
+
+	# The CRC check below stores to NVM, which already needs write protect removed.
+	unlock_write_protect || error_exit "Failed to remove write protect"
+	trap restore_write_protect EXIT
 
 	# Validate CRC (skip if file is empty/not provided).
 	if [[ -n "$CRC_FILE" ]]; then
@@ -788,13 +842,16 @@ main()
 		log_info "CRC file empty or not provided - skipping CRC validation, proceeding with update"
 	fi
 
+	mark_unsaved || error_exit "Cannot write the unsaved-update marker in $UNSAVED_DIR (set DPC_UNSAVED_DIR to a writable directory)"
+
 	# Compare and flash device.
 	fix_count=$(compare_and_flash_device) || error_exit "Device flashing failed (invalid CSV values or register write errors)"
 
-	# Store to RAM if fixes were made.
-	if [[ "$fix_count" -gt 0 ]]; then
+	# Store to NVM if fixes were made, or if an earlier run wrote registers and did not store them.
+	if [[ "$fix_count" -gt 0 || "$had_unsaved" -eq 1 ]]; then
 		log_info "Storing changes to device..."
 		store_user || error_exit "Failed to store changes"
+		clear_unsaved
 		log_info "Successfully updated $fix_count registers"
 
 		# Update counter of flashed voltage regulators.
@@ -806,6 +863,7 @@ main()
 			echo "$vr_counter" > "$config_path/vr_updated_counter"
 		fi
 	else
+		clear_unsaved
 		log_info "No changes needed"
 	fi
 
