@@ -827,7 +827,7 @@ set_jtag_gpio()
 			else
 				plat_path=/sys/devices/platform/mlxplat
 			fi
-			if find ${plat_path}/mlxreg-io/hwmon/hwmon*/ | grep -q jtag_enable ; then
+			if find ${plat_path}/mlxreg-io/hwmon/hwmon*/ 2>/dev/null | grep -q jtag_enable ; then
 				ln -sf ${plat_path}/mlxreg-io/hwmon/hwmon*/jtag_enable $jtag_path/jtag_enable
 			fi
 		fi
@@ -2086,7 +2086,7 @@ bf3_common()
 	jtag_pci=`lspci | grep Lattice | grep 9c30 | awk '{print $1}'`
 	check_n_link /sys/bus/pci/devices/0000:"$jtag_pci"/resource0 $config_path/jtag_bridge
 
-	if find /sys/devices/platform/MLNXBF49:00/mlxreg-io/hwmon/hwmon*/ | grep -q jtag_enable ; then
+	if find /sys/devices/platform/MLNXBF49:00/mlxreg-io/hwmon/hwmon*/ 2>/dev/null | grep -q jtag_enable ; then
 		if [ ! -d $jtag_path ]; then
 			mkdir $jtag_path
 		fi
