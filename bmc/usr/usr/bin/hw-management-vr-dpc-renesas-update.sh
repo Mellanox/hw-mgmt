@@ -26,6 +26,7 @@ DRY_RUN=0
 ASSUME_YES=0
 VERBOSE=0
 FORCE_FLASH=0
+REFLASH=0
 REPEAT_UNTIL_FULL=0   # set by -r max: keep programming until NVM saves are exhausted
 
 # Idempotency: the expected CONFIG_CRC lives on a specific data line of the .hex, NOT in the header.
@@ -153,6 +154,8 @@ FLASH OPTIONS:
                   structure, declared lengths and per-line CRC8 — which flash runs before any
                   write (normally aborts; with -F a corrupted file is flashed anyway). Each real
                   flash consumes one NVM save. Use with care.
+  -R              Reflash a device that already holds this configuration. Unlike -F it keeps
+                  every other safety stop (file validation, NVM saves, record types).
   -y              Non-interactive: skip the "Continue?" confirmation prompt (for batch use).
   -P0 | -P1       SMBus PEC on/off for i2ctransfer helpers (default: OFF)
   -r <n>          Repeat programming N times (redundancy). Each run consumes NVM saves.
@@ -257,10 +260,9 @@ EOF
 # --------------------------------
 # Dependencies
 # --------------------------------
-# Refuse OTP/programming unless BMC owns the I2C bus and main power is down.
-check_vr_programming_safety() {
-    local bus_ctrl="/var/run/hw-management/system/bmc_to_cpu_ctrl"
-    local pwr_down="/var/run/hw-management/system/pwr_down"
+# Any access to a VR selects PMBus pages on the shared bus, so the BMC must own it first.
+check_bmc_i2c_ownership() {
+    local bus_ctrl="${DPC_BMC_TO_CPU_CTRL:-/var/run/hw-management/system/bmc_to_cpu_ctrl}"
     local val
 
     if [ ! -f "$bus_ctrl" ]; then
@@ -272,6 +274,15 @@ check_vr_programming_safety() {
         log_error "BMC does not own I2C bus ($bus_ctrl=$val, need 1)"
         return 1
     fi
+    return 0
+}
+
+# Refuse OTP/programming unless BMC owns the I2C bus and main power is down.
+check_vr_programming_safety() {
+    local pwr_down="${DPC_PWR_DOWN_FILE:-/var/run/hw-management/system/pwr_down}"
+    local val
+
+    check_bmc_i2c_ownership || return 1
 
     if [ "${DPC_IGNORE_POWERON:-0}" = "1" ]; then
         log_info "Ignoring main power-down check (DPC_IGNORE_POWERON=1); CPU may be powered on"
@@ -1254,8 +1265,17 @@ read_nvm_stable() {
 
 post_flash_checks() {
     # BANK_STATUS
+    # A controller that stops answering after the write must not count as a good flash.
+    # A dry run wrote nothing, so there a failed read is only reported.
     local bs
-    bs=$(dma_read32 0x0084) || { log_warn "BANK_STATUS read failed (DMA @0x0084)"; bs=""; }
+    bs=$(dma_read32 0x0084) || bs=""
+    if [ -z "$bs" ]; then
+        if [ "${DRY_RUN:-0}" -eq 0 ]; then
+            log_error "BANK_STATUS read failed (DMA @0x0084): cannot confirm the flash"
+            return 1
+        fi
+        log_warn "BANK_STATUS read failed (DMA @0x0084)"
+    fi
     if [ -n "$bs" ]; then
         if ! decode_bank_status "$bs"; then
             log_error "BANK_STATUS indicates failure (CRC mismatch)."
@@ -1284,12 +1304,23 @@ post_flash_checks() {
     else
         local crc_hex
         crc_hex=$(dma_read32 0x00F8) || crc_hex=""
+        if [ -z "$crc_hex" ] && [ "${DRY_RUN:-0}" -eq 0 ]; then
+            log_error "CONFIG_CRC read failed (DMA @0x00F8): cannot confirm the flash"
+            return 1
+        fi
         [ -n "$crc_hex" ] && log_info "CONFIG_CRC (DMA @0x00F8) (no RESTORE_CFG): $crc_hex"
     fi
 
     # MCUFLT
     local mf
-    mf=$(dma_read32 0xEC01) || { log_warn "MCUFLT read failed (DMA @0xEC01)"; mf=""; }
+    mf=$(dma_read32 0xEC01) || mf=""
+    if [ -z "$mf" ]; then
+        if [ "${DRY_RUN:-0}" -eq 0 ]; then
+            log_error "MCUFLT read failed (DMA @0xEC01): cannot confirm the flash"
+            return 1
+        fi
+        log_warn "MCUFLT read failed (DMA @0xEC01)"
+    fi
     if [ -n "$mf" ]; then
         log_info "MCUFLT (DMA @0xEC01) = $mf"
         if ! eq_u32_hex "$mf" "0x00000000"; then
@@ -1515,14 +1546,15 @@ flash_with_redundancy() {
     preflight_check || return 1
 
     # Program even if the chip already matches the file when the user explicitly asks to:
-    #   -F (force), -r N (N>1 repeats), or -r max (repeat until NVM full).
+    #   -F (force), -R (reflash), -r N (N>1 repeats), or -r max (repeat until NVM full).
     local force_flash=$FORCE_FLASH
+    [ "${REFLASH:-0}" -eq 1 ] && force_flash=1
     { [ "$rep" -gt 1 ] || [ "$until_full" -eq 1 ]; } && force_flash=1
 
     if [ "$ALREADY_PROGRAMMED" = "yes" ]; then
         if [ "$force_flash" -eq 0 ]; then
             log_info "Device already programmed with this configuration -> skipping flash."
-            log_info "  To re-flash anyway: -F (once), -r N (N times), or -r max (repeat until NVM saves are exhausted)."
+            log_info "  To re-flash anyway: -R (once), -r N (N times), or -r max (repeat until NVM saves are exhausted)."
             return 0
         fi
         log_warn "Device already programmed; re-flashing anyway as requested (each run consumes one NVM save)."
@@ -2101,7 +2133,7 @@ main() {
     local OUTPUT_FILE=""
     local PEC_CLI_SET=0   # 1 once an explicit -P0/-P1 is seen, so env I2C_PEC cannot override it
 
-    while getopts "P:b:a:f:r:S:i:o:nyvhF" opt; do
+    while getopts "P:b:a:f:r:S:i:o:nyvhFR" opt; do
         case $opt in
             P)
                 case "$OPTARG" in
@@ -2122,6 +2154,7 @@ main() {
             o) OUTPUT_FILE=$OPTARG ;;
             n) DRY_RUN=1 ;;
             F) FORCE_FLASH=1 ;;
+            R) REFLASH=1 ;;
             y) ASSUME_YES=1 ;;
             v) VERBOSE=$((VERBOSE + 1)) ;;
             h) usage 0 ;;
@@ -2183,6 +2216,12 @@ main() {
             : ;;
         *)
             check_dependencies || { log_error "Dependency check failed"; exit 1; } ;;
+    esac
+
+    # These modes reach the device, flash -n included. checkfile works on the file only.
+    case "$MODE" in
+        flash|verify|info|status|bank|bankstatus|scan|monitor|dump|unbind)
+            check_bmc_i2c_ownership || exit 1 ;;
     esac
 
     # Rebind on exit (skip for unbind/rebind modes). Trap SIGINT/TERM/HUP too, not just

@@ -1636,7 +1636,10 @@ EOF
         restore_args=()
         info "Skipping RESTORE_CFG (--ignore-poweron, the rail may be regulating); power cycle to load the new configuration"
       fi
-      if "$updater" flash -y -b "$bus" -a "$addr" -f "$config_file" "${restore_args[@]}"; then
+      # --force: reflash a device that already holds this configuration; the file checks stay on.
+      reflash_args=()
+      [ "$DPC_SKIP_IDENTICAL" -eq 0 ] && reflash_args=(-R)
+      if "$updater" flash -y -b "$bus" -a "$addr" -f "$config_file" "${restore_args[@]}" "${reflash_args[@]}"; then
         ok=$((ok + 1))
       else
         rc=$?
