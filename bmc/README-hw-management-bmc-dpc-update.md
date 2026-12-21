@@ -30,8 +30,8 @@ hw-management-dpc-update.sh [--force] [--ignore-poweron] <pkg.tar.gz|config.json
 |--------|--------|
 | `--show` | Print model and revision of the VRs in the devtree (`--json` for machine-readable output). Needs `bmc_to_cpu_ctrl=1`: the reader selects PMBus pages. |
 | `--verify` | Check package layout, tools, I2C access and compare current against target model/revision. No configuration is written. |
-| `--force` | Run the update even if model and revision already match. |
-| `--ignore-poweron` | Do not require the main power domain to be down (`DPC_IGNORE_POWERON=1` does the same). BMC I2C ownership is still required. The Renesas `RESTORE_CFG` step is skipped, the rail may be regulating; power cycle to load the new configuration. |
+| `--force` | Run the update even if model and revision already match. Renesas gets `-R`: reflash an identical configuration, file checks stay on. |
+| `--ignore-poweron` | Do not require the main power domain to be down (`DPC_IGNORE_POWERON=1` does the same). BMC I2C ownership is still required. The Renesas `RESTORE_CFG` step and the Infineon reset (`OPERATION` off/on) are skipped, the rail may be regulating; power cycle to load the new configuration. |
 
 Exit code: `0` success (including "all identical"), `1` failure. `DPC_DEBUG=1` adds debug lines on stderr only; `DPC_VERBOSE=1` prints the tar listing.
 
@@ -41,7 +41,7 @@ The vendor updaters and the entry point read two nodes under `/var/run/hw-manage
 
 | Node | Required | Why |
 |------|----------|-----|
-| `bmc_to_cpu_ctrl` | `1` | The BMC owns the VR I2C segment. Always required, also for `--show`, `--verify` and the reader, since reading selects PMBus pages. |
+| `bmc_to_cpu_ctrl` | `1` | The BMC owns the VR I2C segment. Always required, also for `--show`, `--verify`, the reader and every device mode of the vendor updaters (`flash -n` included), since reading selects PMBus pages. |
 | `pwr_down` | `1` | Main domain is powered down. Skipped with `--ignore-poweron`. |
 
 MPS: write protect is removed before the first register write and the previous value is put back on exit. A run that wrote registers but did not reach `STORE_USER` leaves a marker in `/var/lib/hw-management-bmc/dpc-unsaved` (`DPC_UNSAVED_DIR`); the next run stores them even if every register already matches, and the entry script does not skip that device. If the marker cannot be written, the update stops before any register write; point `DPC_UNSAVED_DIR` at a writable, persistent directory. If the old write protect value cannot be read, nothing is unlocked. Infineon: before a section is invalidated, the sections that still need uploading must fit in the remaining OTP, otherwise nothing is invalidated. With `-n` a shortage is only a warning.
@@ -93,7 +93,7 @@ A package is a `tar.gz` with one top-level directory holding a JSON and the file
 | Test | Covers |
 |------|--------|
 | `tests/hw-management-bmc-dpc-validation.sh` | Syntax, SPDX header and `--help` of the five scripts; the BusyBox `crc32` fallback; consistency of `usr/etc/HI189/hw-management-bmc-bom.json` and the 20 MP29816 VR slots. Offline. |
-| `tests/hw-management-bmc-dpc-safety-validation.sh` | Ownership before VR reads, `DPC_IGNORE_POWERON` from the environment, Renesas `RESTORE_CFG` skip and signal traps, `.hex` fallback decoding, hex CSV pages, Infineon OTP space check, MPS write protect and unsaved-update retry (fake `i2cget`/`i2cset`). Offline. |
+| `tests/hw-management-bmc-dpc-safety-validation.sh` | Ownership before any bus access, `DPC_IGNORE_POWERON` from the environment, Renesas `RESTORE_CFG` skip, signal traps, `-R` and unreadable post-flash status, Infineon reset skip, `.hex` fallback decoding, hex CSV pages, Infineon OTP space check, MPS write protect and unsaved-update retry (fake `i2cget`/`i2cset`). Offline. |
 | `tests/hw-management-bmc-dpc-csv-crc-validation.sh` | MPS updater reads the 15-column CSV (LF and CRLF) and the CRC file formats, with fake `i2cget`/`i2cset`. Offline. |
 
 On a BMC, `--show` and `--verify` are the read-only checks: both read the VRs over I2C (the MPS reader selects PMBus pages) and write no configuration.
