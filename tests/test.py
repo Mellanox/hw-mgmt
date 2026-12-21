@@ -672,6 +672,11 @@ class TestRunner:
                 'cwd': self.tests_dir
             },
             {
+                'name': 'VR DPC flashing tool safety (shell)',
+                'cmd': ['bash', 'offline/hw_management_vr_dpc_safety_test.sh'],
+                'cwd': self.tests_dir
+            },
+            {
                 'name': 'Pytest: Python Syntax',
                 'cmd': [sys.executable, '-m', 'pytest', 'offline/test_python_syntax.py', '--tb=short'],
                 'cwd': self.tests_dir

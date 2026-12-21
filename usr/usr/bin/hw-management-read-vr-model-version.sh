@@ -49,9 +49,12 @@ get_device_registers()
             # hw-management-dpc-update.sh defaults DPC_*_PAGE=1).
             echo "0xba 0xbb 1 1"
             ;;
-        xdpe1a2g7b)
-            # Block read exposes a leading byte before the 16-bit MFR value.
-            echo "0x9a 0x9b 0 0 1"
+        xdpe1a2g7|xdpe1a2g7b)
+            # DPC number and revision are in USER_DATA_01 (0xB1) and
+            # USER_DATA_00 (0xB0): block read, count byte then the 16-bit
+            # value, low byte first. MFR_MODEL/MFR_REVISION (0x9A/0x9B)
+            # hold the chip identity, not the DPC.
+            echo "0xb1 0xb0 0 0 1"
             ;;
         raa228942|raa228943|rrv*)
             # USER_DATA_02/03 (MFR_DATA0/1): DPC number and revision (page 0).
