@@ -826,8 +826,9 @@ main()
 	fi
 
 	# The CRC check below stores to NVM, which already needs write protect removed.
-	unlock_write_protect || error_exit "Failed to remove write protect"
+	# Trap first: an interrupt during the unlock must still restore. WP_ORIG is empty until then.
 	trap restore_write_protect EXIT
+	unlock_write_protect || error_exit "Failed to remove write protect"
 
 	# Validate CRC (skip if file is empty/not provided).
 	if [[ -n "$CRC_FILE" ]]; then

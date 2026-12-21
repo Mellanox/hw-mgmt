@@ -119,6 +119,25 @@ got=$(DRY_RUN=1 REMAIN=0 DEV_CRC= bash "$WORK/otpfn.sh" "$WORK/sec.bin")
 [[ "$got" == *"warn:"*"DRY_RUN"* && "$got" == *"rc=0" ]] && ok "flash -n: OTP shortage is a warning, not a stop" \
 	|| fail "flash -n with a full OTP: '$got'"
 
+# The upload loop keeps the CRC decision of the space check.
+{
+	echo 'log_info() { :; }; log_error() { :; }; log_warn() { :; }'
+	echo 'I2C_BUS=1; DEVICE_ADDR=0x40'
+	echo 'get_otp_partition_size_remaining() { echo 1000; }'
+	echo '_read_section_crc_expected_from_params() { sed -n "s/^crc=//p" "$1"; }'
+	echo '_od_hex_n() { echo 0b; }'
+	echo 'get_crc() { echo "$DEV_CRC"; }'
+	echo '_normalize_crc32_hex() { echo "${1,,}"; }'
+	extract_fn "$INF" _section_otp_bytes _section_needs_upload _section_counted_for_upload check_otp_fits_sections
+	echo 'check_otp_fits_sections "$1"; _section_counted_for_upload "$1"; echo "counted=$?"'
+} >"$WORK/countfn.sh"
+printf 'size=120\ncrc=0xAABBCCDD\n' >"$WORK/sec.params"
+check "section with a matching CRC is not uploaded" "counted=1" "$(DEV_CRC=0xaabbccdd bash "$WORK/countfn.sh" "$WORK/sec.bin")"
+check "section with a different CRC is uploaded" "counted=0" "$(DEV_CRC=0x11111111 bash "$WORK/countfn.sh" "$WORK/sec.bin")"
+check "section with an unreadable CRC is uploaded" "counted=0" "$(DEV_CRC= bash "$WORK/countfn.sh" "$WORK/sec.bin")"
+loop_crc_reads=$(sed -n '/^        for i in "${!section_bins\[@\]}"; do$/,/^        done$/p' "$INF" | grep -c 'get_crc ')
+check "Infineon upload loop does not read the section CRC again" "0" "$loop_crc_reads"
+
 # ── MPS updater: write protect and unsaved updates ───────────────────────────
 
 mkdir -p "$WORK/bin" "$WORK/cfg" "$WORK/unsaved" "$WORK/sys/i2c-28"
@@ -151,7 +170,9 @@ page=$(cat "$st/page" 2>/dev/null || echo 0)
 v=$(cat "$st/p${page}_$((reg))" 2>/dev/null || echo 0)
 if [[ $w -eq 1 ]]; then printf '0x%04x\n' "$v"; else printf '0x%02x\n' "$v"; fi
 EOF
-# The updater logs through logger when hw-management-helpers.sh is not installed.
+# The updater takes hw-management-helpers.sh from the current directory first. An empty one
+# there keeps an installed copy from replacing config_path with the real one.
+: >"$WORK/hw-management-helpers.sh"
 printf '#!/bin/sh\nexit 0\n' >"$WORK/bin/logger"
 printf '#!/bin/sh\nexit 0\n' >"$WORK/bin/sleep"
 chmod +x "$WORK/bin/"*
@@ -226,6 +247,16 @@ for crc in "" "$WORK/pkg.crc"; do
 	check "MPS with an unreadable WRITE_PROTECT ($mode): nothing written or stored" "0 0 0" "$wp_writes $reg_writes $stores"
 	[[ ! -e "$WORK/unsaved/28-0x66" ]] && ok "MPS ($mode): no marker when nothing was written" || fail "MPS ($mode): marker left although nothing was written"
 done
+
+# The mocked flashes count in the test directory only.
+[[ -s "$WORK/cfg/vr_updated_counter" ]] && ok "MPS: update counter written under the test directory" \
+	|| fail "MPS: no update counter in $WORK/cfg"
+
+# The restore trap is set before the unlock.
+trap_line=$(grep -n '^	trap restore_write_protect EXIT$' "$MPS" | cut -d: -f1)
+unlock_line=$(grep -n '^	unlock_write_protect || ' "$MPS" | cut -d: -f1)
+[[ -n "$trap_line" && -n "$unlock_line" && "$trap_line" -lt "$unlock_line" ]] && ok "MPS: restore trap set before the unlock" \
+	|| fail "MPS: trap at line '$trap_line', unlock at line '$unlock_line'"
 
 # No marker, no write: a failed store could not be recovered.
 new_state
