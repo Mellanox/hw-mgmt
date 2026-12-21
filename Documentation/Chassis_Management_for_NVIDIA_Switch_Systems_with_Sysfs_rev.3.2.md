@@ -1,10 +1,10 @@
 # What changed in this revision
 
-Rev. 3.2.16, November 2026. Revisions through 3.2.15 are in the
+Rev. 3.2.17, December 2026. Revisions through 3.2.16 are in the
 [user manual changelog](CHANGELOG_User_Manual.md).
 
-- N6300_LD (HI185) is no longer supported. It was an experimental system that never went to
-  production, and it is removed from every platform list and note in this manual.
+- [ASIC PG Failure](#asic-pg-failure): `system/asic_pg_fail` is no longer created on SN6600, so it
+  does not exist on any SPC6 system (SN6600, SN6600_LD, SN6800_LD and SN6810_LD).
 
 # Introduction
 
@@ -5101,7 +5101,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Get 
 \toprule
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/system/asic\_pg\_fail}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Get ASIC power good failure status. Indicates power sequencing failure on the ASIC.\newline Note: This attribute is for multi-ASIC systems (SN58XX\_LD family, N61XX\_LD family). N6100\_LD has 4 ASICs with individual failure tracking. Exception: This API does not exist on SN6600\_LD, SN6800\_LD, and SN6810\_LD systems.} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Get ASIC power good failure status. Indicates power sequencing failure on the ASIC.\newline Note: This attribute is for multi-ASIC systems (SN58XX\_LD family, N61XX\_LD family). N6100\_LD has 4 ASICs with individual failure tracking. Exception: This API does not exist on SPC6 systems (SN6600, SN6600\_LD, SN6800\_LD, and SN6810\_LD).} \\
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Status, Integer: 0/1} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0060.1000} \\
