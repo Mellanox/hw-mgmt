@@ -896,11 +896,10 @@ compare_and_flash_device()
 	echo "$fix_count"
 }
 
-# Refuse programming unless BMC owns the I2C bus and main power is down.
-check_vr_programming_safety()
+# Reading a VR selects its PMBus page on the shared bus, so the BMC must own it first.
+check_bmc_i2c_ownership()
 {
 	local bus_ctrl="${DPC_BMC_TO_CPU_CTRL:-/var/run/hw-management/system/bmc_to_cpu_ctrl}"
-	local pwr_down="${DPC_PWR_DOWN_FILE:-/var/run/hw-management/system/pwr_down}"
 	local val
 
 	if [[ ! -f "$bus_ctrl" ]]; then
@@ -910,6 +909,15 @@ check_vr_programming_safety()
 	if [[ "$val" != "1" ]]; then
 		error_exit "BMC does not own I2C bus ($bus_ctrl=$val, need 1)"
 	fi
+}
+
+# Refuse programming unless BMC owns the I2C bus and main power is down.
+check_vr_programming_safety()
+{
+	local pwr_down="${DPC_PWR_DOWN_FILE:-/var/run/hw-management/system/pwr_down}"
+	local val
+
+	check_bmc_i2c_ownership
 
 	if [[ "${DPC_IGNORE_POWERON:-0}" == "1" ]]; then
 		log_info "Ignoring main power-down check (DPC_IGNORE_POWERON=1); CPU may be powered on"
@@ -989,6 +997,9 @@ main()
 	log_info "Device address: $dev_addr"
 	[[ -f "$(unsaved_marker)" ]] && had_unsaved=1
 
+	# The revision and CRC checks below already read the device.
+	check_bmc_i2c_ownership
+
 	# Validate revisions.
 	validate_revisions
 	if [[ $? -eq 0 ]]; then
@@ -1020,11 +1031,12 @@ main()
 	check_vr_programming_safety
 
 	mark_unsaved || error_exit "Cannot write the unsaved-update marker in $UNSAVED_DIR (set DPC_UNSAVED_DIR to a writable directory)"
+	# Trap first: an interrupt during the unlock must still restore. WP_ORIG is empty until then.
+	trap restore_write_protect EXIT
 	unlock_write_protect || {
 		[[ "$had_unsaved" -eq 1 ]] || clear_unsaved
 		error_exit "Failed to remove write protect"
 	}
-	trap restore_write_protect EXIT
 
 	# Compare and flash device.
 	fix_count=$(compare_and_flash_device) || error_exit "Device flashing failed (invalid CSV values or register write errors)"

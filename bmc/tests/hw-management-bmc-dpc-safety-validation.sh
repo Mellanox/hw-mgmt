@@ -231,11 +231,16 @@ chmod +x "$WORK/bin/"*
 printf 'WP_VAL=0x00\n' >"$WORK/mps.conf"
 echo 1 >"$WORK/bus_ctrl"; echo 1 >"$WORK/pwr_down"
 
+# The updater takes hw-management-helpers.sh from the current directory first. An empty one
+# there keeps an installed copy from replacing config_path with the real one.
+: >"$WORK/hw-management-helpers.sh"
 run_mps() {
+	cd "$WORK" || return
 	PATH="$WORK/bin:$PATH" STATE="$WORK/state" FAIL_STORE="${FAIL_STORE:-}" FAIL_WP_READ="${FAIL_WP_READ:-}" config_path="$WORK/cfg" DPC_I2C_DEV_DIR="$WORK/sys" \
 		DPC_BMC_TO_CPU_CTRL="$WORK/bus_ctrl" DPC_PWR_DOWN_FILE="$WORK/pwr_down" DPC_UNSAVED_DIR="${UNSAVED_OVERRIDE:-$WORK/unsaved}" \
 		bash "$MPS" 28 mp29816 0 "$FIX/pkg_15col.csv" "$FIX/crc_bare" "$WORK/mps.conf" >"$WORK/mps.out" 2>&1
 	echo $?
+	cd "$SCRIPT_DIR" || return
 }
 # Device registers differ from the CSV and WRITE_PROTECT is set (0x20).
 rm -rf "$WORK/state"; mkdir -p "$WORK/state"; echo 0 >"$WORK/state/page"; echo 0x20 >"$WORK/state/p0_16"
@@ -281,6 +286,101 @@ rm -rf "$WORK/state"; mkdir -p "$WORK/state"; echo 0 >"$WORK/state/page"
 check "MPS with an unwritable marker directory: rc" "1" "$(UNSAVED_OVERRIDE="$WORK/notadir/x" run_mps)"
 reg_writes=$(awk '$1 != "0x00" && $1 != "0x10" && $1 != "0x03" {n++} END {print n+0}' "$WORK/state/calls" 2>/dev/null)
 check "MPS with an unwritable marker directory: nothing written" "0" "$reg_writes"
+
+# ── ownership before any bus access in the vendor updaters ───────────────────
+
+# Stubs that record every call: with the CPU owning the bus none may run.
+mkdir -p "$WORK/owbin"
+for t in i2cdetect i2cget i2cset i2ctransfer; do
+	printf '#!/bin/sh\necho "%s $*" >> "%s/ow_calls"\nexit 0\n' "$t" "$WORK" >"$WORK/owbin/$t"
+done
+# The updaters check for these before the ownership gate; the CI image may lack some.
+for t in cmp hexdump; do
+	command -v "$t" >/dev/null 2>&1 || printf '#!/bin/sh\nexit 0\n' >"$WORK/owbin/$t"
+done
+chmod +x "$WORK/owbin/"*
+echo 0 >"$WORK/ctrl0"
+: >"$WORK/dummy.hex"; : >"$WORK/dummy.txt"
+run_owned_by_cpu() {
+	rm -f "$WORK/ow_calls"
+	got=$(PATH="$WORK/owbin:$PATH" DPC_BMC_TO_CPU_CTRL="$WORK/ctrl0" DPC_I2C_DEV_DIR="$WORK/sys" bash "$@" 2>&1; echo "rc=$?")
+	[[ "$got" == *"does not own"* && "$got" != *"rc=0" && ! -e "$WORK/ow_calls" ]]
+}
+for mode in "flash -n -y" "flash -y" info; do
+	run_owned_by_cpu "$INF" $mode -b 28 -a 0x40 -f "$WORK/dummy.txt" && ok "Infineon $mode: no bus access while the CPU owns the bus" \
+		|| fail "Infineon $mode with bmc_to_cpu_ctrl=0: '$got' calls: $(cat "$WORK/ow_calls" 2>/dev/null | head -n 3)"
+	run_owned_by_cpu "$REN" $mode -b 28 -a 0x60 -f "$WORK/dummy.hex" && ok "Renesas $mode: no bus access while the CPU owns the bus" \
+		|| fail "Renesas $mode with bmc_to_cpu_ctrl=0: '$got' calls: $(cat "$WORK/ow_calls" 2>/dev/null | head -n 3)"
+done
+run_owned_by_cpu "$MPS" 28 mp29816 0 "$FIX/pkg_15col.csv" "$FIX/crc_bare" "$WORK/mps.conf" && ok "MPS: no bus access while the CPU owns the bus" \
+	|| fail "MPS with bmc_to_cpu_ctrl=0: '$got' calls: $(cat "$WORK/ow_calls" 2>/dev/null | head -n 3)"
+got=$(PATH="$WORK/owbin:$PATH" DPC_BMC_TO_CPU_CTRL="$WORK/ctrl0" bash "$REN" checkfile -f "$WORK/dummy.hex" 2>&1)
+[[ "$got" != *"does not own"* ]] && ok "Renesas checkfile needs no ownership" || fail "Renesas checkfile asked for ownership"
+
+# ── Infineon: no reset on a rail that may be regulating ──────────────────────
+
+sed -n '/^    if \[ "${DPC_IGNORE_POWERON:-0}" = "1" \]; then$/,/^    fi$/p' "$INF" | tail -n 5 >"$WORK/reset_block.sh"
+for p in 0 1; do
+	got=$(DPC_IGNORE_POWERON=$p bash -c 'log_warn() { :; }; reset_device() { echo reset; }; source "$1"' _ "$WORK/reset_block.sh")
+	want="reset"; [[ $p -eq 1 ]] && want=""
+	check "Infineon reset with DPC_IGNORE_POWERON=$p" "$want" "$got"
+done
+
+# ── Infineon: the upload loop keeps the CRC decision of the space check ──────
+
+{
+	echo 'log_info() { :; }; log_error() { :; }; log_warn() { :; }'
+	echo 'I2C_BUS=1; DEVICE_ADDR=0x40'
+	echo 'get_otp_partition_size_remaining() { echo 1000; }'
+	echo '_read_section_crc_expected_from_params() { sed -n "s/^crc=//p" "$1"; }'
+	echo '_od_hex_n() { echo 0b; }'
+	echo 'get_crc() { echo "$DEV_CRC"; }'
+	echo '_normalize_crc32_hex() { echo "${1,,}"; }'
+	extract_fn "$INF" _section_otp_bytes _section_needs_upload _section_counted_for_upload check_otp_fits_sections
+	echo 'check_otp_fits_sections "$1"; _section_counted_for_upload "$1"; echo "counted=$?"'
+} >"$WORK/countfn.sh"
+printf 'size=120\ncrc=0xAABBCCDD\n' >"$WORK/sec.params"
+check "section with a matching CRC is not uploaded" "counted=1" "$(DEV_CRC=0xaabbccdd bash "$WORK/countfn.sh" "$WORK/sec.bin")"
+check "section with a different CRC is uploaded" "counted=0" "$(DEV_CRC=0x11111111 bash "$WORK/countfn.sh" "$WORK/sec.bin")"
+check "section with an unreadable CRC is uploaded" "counted=0" "$(DEV_CRC= bash "$WORK/countfn.sh" "$WORK/sec.bin")"
+# After the space check the loop must not read the section CRC again.
+loop_crc_reads=$(sed -n '/^        for i in "${!section_bins\[@\]}"; do$/,/^        done$/p' "$INF" | grep -c 'get_crc ')
+check "Infineon upload loop does not read the section CRC again" "0" "$loop_crc_reads"
+
+# ── Renesas: unreadable results after a flash, and --force ───────────────────
+
+{
+	echo 'log_info() { :; }; log_error() { :; }; log_warn() { :; }'
+	echo 'decode_bank_status() { return 0; }; eq_u32_hex() { [ "$1" = "$2" ]; }'
+	echo 'dma_read32() { case " $FAIL_READS " in *" $1 "*) return 1 ;; esac; echo 0x00000000; }'
+	echo 'RESTORE_CFG_ID=""'
+	extract_fn "$REN" post_flash_checks
+	echo 'post_flash_checks; echo "rc=$?"'
+} >"$WORK/postfn.sh"
+check "Renesas post-flash checks pass when all reads work" "rc=0" "$(FAIL_READS= DRY_RUN=0 bash "$WORK/postfn.sh")"
+for reg in 0x0084 0x00F8 0xEC01; do
+	check "Renesas flash fails when $reg cannot be read" "rc=1" "$(FAIL_READS=$reg DRY_RUN=0 bash "$WORK/postfn.sh")"
+done
+check "Renesas dry run only reports unreadable results" "rc=0" "$(FAIL_READS="0x0084 0x00F8 0xEC01" DRY_RUN=1 bash "$WORK/postfn.sh")"
+
+sed -n '/^      reflash_args=()$/,/^      \[ "\$DPC_SKIP_IDENTICAL".*reflash_args=(-R)$/p' "$ENTRY" >"$WORK/reflash_block.sh"
+for skip in 1 0; do
+	got=$(DPC_SKIP_IDENTICAL=$skip bash -c 'source "$1"; echo "[${reflash_args[*]}]"' _ "$WORK/reflash_block.sh")
+	want="[]"; [[ $skip -eq 0 ]] && want="[-R]"
+	check "Renesas -R with DPC_SKIP_IDENTICAL=$skip" "$want" "$got"
+done
+sed -n '/^    local force_flash=\$FORCE_FLASH$/,/^    { \[ "\$rep" -gt 1 \]/p' "$REN" | sed 's/^    local //' >"$WORK/force_block.sh"
+check "Renesas -R reflashes an identical device" "1" "$(FORCE_FLASH=0 REFLASH=1 rep=1 until_full=0 bash -c 'source "$1"; echo "$force_flash"' _ "$WORK/force_block.sh")"
+check "Renesas without -R skips an identical device" "0" "$(FORCE_FLASH=0 REFLASH=0 rep=1 until_full=0 bash -c 'source "$1"; echo "$force_flash"' _ "$WORK/force_block.sh")"
+grep -q 'FORCE_FLASH:-0}" -eq 1' "$REN" && ! grep -q 'REFLASH:-0}" -eq 1 \]; then' "$REN" && ok "Renesas -R does not override the file and NVM checks" \
+	|| fail "Renesas -R is used outside the identical-configuration skip"
+
+# ── MPS: the restore trap is set before the unlock ───────────────────────────
+
+trap_line=$(grep -n '^	trap restore_write_protect EXIT$' "$MPS" | cut -d: -f1)
+unlock_line=$(grep -n '^	unlock_write_protect || {$' "$MPS" | cut -d: -f1)
+[[ -n "$trap_line" && -n "$unlock_line" && "$trap_line" -lt "$unlock_line" ]] && ok "MPS: restore trap set before the unlock" \
+	|| fail "MPS: trap at line '$trap_line', unlock at line '$unlock_line'"
 
 echo
 if [[ $failures -eq 0 ]]; then
