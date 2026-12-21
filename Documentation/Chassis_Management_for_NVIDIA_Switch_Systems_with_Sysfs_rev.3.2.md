@@ -1,13 +1,10 @@
 # What changed in this revision
 
-Rev. 3.2.18, November 2026. Revisions through 3.2.17 are in the
+Rev. 3.2.19, December 2026. Revisions through 3.2.18 are in the
 [user manual changelog](CHANGELOG_User_Manual.md).
 
-- N51XX_LD and N5500_LD no longer load the [i2c-asf](#i2c-asf) driver, and hw-mgmt no longer
-  instantiates an MCTP device on it, so `config/mctp_addr` and `config/mctp_bus` are removed.
-  [i2c-designware](#i2c-designware) is loaded early from `modules-load.d`, as on N6100_LD.
-- On N51XX_LD and N5500_LD, `config/i2c_bus_offset` is 0 and the hw-mgmt bus numbers are the
-  real I2C adapter numbers. The VPD EEPROM moves from `i2c-2` to `i2c-1`.
+- [ASIC PG Failure](#asic-pg-failure): `system/asic_pg_fail` is no longer created on SN6600, so it
+  does not exist on any SPC6 system (SN6600, SN6600_LD, SN6800_LD and SN6810_LD).
 
 # Introduction
 
@@ -5103,7 +5100,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Get 
 \toprule
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/system/asic\_pg\_fail}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Get ASIC power good failure status. Indicates power sequencing failure on the ASIC.\newline Note: This attribute is for multi-ASIC systems (SN58XX\_LD family, N61XX\_LD family). N6100\_LD has 4 ASICs with individual failure tracking. Exception: This API does not exist on SN6600\_LD, SN6800\_LD, and SN6810\_LD systems.} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Get ASIC power good failure status. Indicates power sequencing failure on the ASIC.\newline Note: This attribute is for multi-ASIC systems (SN58XX\_LD family, N61XX\_LD family). N6100\_LD has 4 ASICs with individual failure tracking. Exception: This API does not exist on SPC6 systems (SN6600, SN6600\_LD, SN6800\_LD, and SN6810\_LD).} \\
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Status, Integer: 0/1} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0060.1000} \\
