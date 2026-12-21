@@ -81,6 +81,45 @@ def test_sdk_check_uses_requested_asic_index(tmp_path):
     assert _run_check_sdk_asic_started(tmp_path / "b", asic_idx=1, labels=(0,)) == "RC:1"
 
 
+# check_asic_chipup_restore_allowed()
+
+def _run_check_restore_allowed(tmp_path, autochipup, sdk_started):
+    sx_core = tmp_path / "sx_core"
+    if sdk_started:
+        label = sx_core / "asic0" / "temperature" / "label"
+        label.parent.mkdir(parents=True)
+        label.write_text("asic\n")
+    autochipup_file = tmp_path / "autochipup"
+    if autochipup:
+        autochipup_file.write_text("1\n")
+    func = _extract_function(HELPERS, "check_sdk_asic_started")
+    func += _extract_function(HELPERS, "check_asic_chipup_restore_allowed")
+    func = func.replace("/sys/module/sx_core", str(sx_core))
+    func = func.replace("/etc/autochipup", str(autochipup_file))
+    script = (
+        'print_function_call() {{ :; }}\n'
+        '{func}\n'
+        'check_asic_chipup_restore_allowed\n'
+        'echo RC:$?\n'
+    ).format(func=func)
+    result = _run_bash(script, tmp_path)
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
+
+
+def test_restore_allowed_when_sdk_started(tmp_path):
+    assert _run_check_restore_allowed(tmp_path, autochipup=False, sdk_started=True) == "RC:0"
+
+
+def test_restore_denied_without_sdk_and_autochipup(tmp_path):
+    assert _run_check_restore_allowed(tmp_path, autochipup=False, sdk_started=False) == "RC:1"
+
+
+def test_restore_allowed_on_autochipup_without_sdk(tmp_path):
+    """CI/verification OS: manual chipup without the SDK survives a restart."""
+    assert _run_check_restore_allowed(tmp_path, autochipup=True, sdk_started=False) == "RC:0"
+
+
 # do_chip_up_down 1 (chipup)
 
 def _run_chipup(tmp_path, pci_path, device_present, completed="0", minimal_unsupported=None,
@@ -228,9 +267,9 @@ def test_chipup_reprobe_marks_asics_init_done(tmp_path):
 
 # start / restart restore gating
 
-def test_start_and_restart_restore_chipup_only_when_sdk_started():
+def test_start_and_restart_restore_chipup_only_when_allowed():
     text = HW_MGMT_SH.read_text()
-    gated = "check_asic_chipup_status && check_sdk_asic_started 0 && do_chip_up_down 1 1"
+    gated = "check_asic_chipup_status && check_asic_chipup_restore_allowed && do_chip_up_down 1 1"
     # One in start) and one in restart|force-reload).
     assert text.count(gated) == 2
     # The restore must never run without the SDK check.
