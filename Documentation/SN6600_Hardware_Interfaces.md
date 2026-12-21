@@ -363,7 +363,6 @@ HI186 uses `nvsw_host_spc6_hid186_regs_io`):
 |------|-------------|--------|
 | `system/asic_health` | ASIC health | RO |
 | `system/asic_reset` | ASIC reset | RW |
-| `system/asic_pg_fail` | ASIC power-good fail | RO |
 | `system/pwr_cycle` / `pwr_down` | Power control | WO |
 | `system/aux_pwr_cycle` | Aux power cycle | WO |
 | `system/graceful_pwr_off` | Graceful power off | RW |
@@ -374,7 +373,7 @@ HI186 uses `nvsw_host_spc6_hid186_regs_io`):
 | `system/jtag_enable` | JTAG enable | RW |
 | `system/pwr_converter_prog_en` | Power converter program enable | RW |
 
-**Not present on HI186:** `system/leakage*`, PDB-specific controls.
+**Not present on HI186:** `system/asic_pg_fail`, `system/leakage*`, PDB-specific controls.
 
 ---
 

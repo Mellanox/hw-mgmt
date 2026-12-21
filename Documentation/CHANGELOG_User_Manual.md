@@ -1,11 +1,27 @@
 # User Manual Changelog
 
 **Document:** Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md  
-**Last Updated:** September 7, 2026
+**Last Updated:** December 21, 2026
 
 ---
 
 ## Change History
+
+### Rev. 3.2.12 - December 21, 2026
+
+#### Removed: `system/asic_pg_fail` on SN6600
+
+**Affected platforms:** SN6600 (HI186). The nvsw-host-spc6 driver no longer creates `system/asic_pg_fail` on SN6600. The other systems this driver supports, SN6600_LD (HI193), SN6800_LD (HI187/HI188) and SN6810_LD (HI183), never had it, so the attribute does not exist on any SPC6 system.
+
+**User manual updates:**
+
+| Area | Change |
+|------|--------|
+| §3.18.54 | **`system/asic_pg_fail`**: the exception now covers all SPC6 systems, SN6600 added |
+
+**Validation source:** `nvsw_host_spc6_regs_io_data` and `nvsw_host_spc6_hid186_regs_io_data` in the nvsw-host-spc6 driver.
+
+---
 
 ### Rev. 3.2.11 - September 7, 2026
 

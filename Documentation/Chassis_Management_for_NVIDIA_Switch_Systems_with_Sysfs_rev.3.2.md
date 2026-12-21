@@ -2,7 +2,7 @@
 
 ![NVIDIA Logo](images/logo.png)
 
-Rev. 3.2.11
+Rev. 3.2.12
 
 ## Table of Contents
 
@@ -410,6 +410,7 @@ Rev. 3.2.11
 
 | Revision | Date | Description |
 |----------|------|-------------|
+| 3.2.12 | December 2026 | §3.18.54 `system/asic_pg_fail`: no longer created on SN6600, so it does not exist on any SPC6 system (SN6600, SN6600_LD, SN6800_LD and SN6810_LD) |
 | 3.2.11 | September 2026 | §3.18.39 SN5610 / SN5640: `reset_reload_bios` cannot be triggered, the CPLD BIOS-reload trigger is not implemented (#5235440). SN6810_LD / SN6800_LD: `reset_system` is not supported as a triggerable reset cause (#5235448) |
 | 3.2.10 | September 2026 | §3.18.39 N51XX_LD unsupported reset causes: added `reset_comex_wd` and `reset_from_comex` |
 | 3.2.8 | August 2026 | §3.1.61 `config/cable_cartridge<n>_valid`: IPMI FRU check result per cable cartridge (N51XX_LD / N61XX_LD) |
@@ -5762,7 +5763,7 @@ cat $bsp_path/system/cartridge1
 
 Note: This attribute is for multi-ASIC systems (SN58XX_LD family, N61XX_LD family).
 N6100_LD has 4 ASICs with individual failure tracking.
-Exception: This API does not exist on SN6600_LD, SN6800_LD, and SN6810_LD systems.
+Exception: This API does not exist on SPC6 systems (SN6600, SN6600_LD, SN6800_LD, and SN6810_LD).
 
 **Access:** Read only
 
