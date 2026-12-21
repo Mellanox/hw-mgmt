@@ -1267,6 +1267,21 @@ check_sdk_asic_started()
 	return 1
 }
 
+# Return 0 if the chipup state saved in /run by a previous stop can be restored
+# on start. Normally the SDK must be up (see check_sdk_asic_started). CI and
+# verification OSes (/etc/autochipup) bring up mlxsw_minimal by hw-management
+# chipup without the SDK, so no sxcore add event follows and the saved state
+# must be restored unconditionally. If the SDK does start later there, the
+# sxcore add event re-probes the device.
+check_asic_chipup_restore_allowed()
+{
+	if [ -f /etc/autochipup ]; then
+		print_function_call "$0" "${FUNCNAME[0]}" "autochipup"
+		return 0
+	fi
+	check_sdk_asic_started 0
+}
+
 # SODIMM temperatures (C) for setting in scale 1000
 SODIMM_TEMP_CRIT=95000
 SODIMM_TEMP_MAX=85000
