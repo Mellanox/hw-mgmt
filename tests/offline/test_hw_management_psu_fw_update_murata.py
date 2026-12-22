@@ -154,3 +154,33 @@ class TestCheckPowerSupplyStatus:
 
 if __name__ == '__main__':
     pytest.main([__file__, '-v', '--tb=short'])
+
+
+class TestMurataUpdateValidatesFileBeforePowerDown:
+    """The PSU must not be powered down into bootloader mode when the firmware file is unusable."""
+
+    @pytest.mark.parametrize("continue_update", [False, True])
+    @pytest.mark.parametrize("kind", ["missing", "directory", "unreadable"])
+    def test_bad_file_exits_before_touching_psu(self, tmp_path, kind, continue_update):
+        if kind == "missing":
+            path = tmp_path / "nope.s19"
+        elif kind == "directory":
+            path = tmp_path
+        else:
+            path = tmp_path / "fw.s19"
+            path.write_text("[data]\n")
+
+        mod = 'hw_management_psu_fw_update_murata.'
+        with patch(mod + 'read_murata_fw_revision') as rev, \
+                patch(mod + 'check_power_supply_status') as status, \
+                patch(mod + 'enter_bootload_mode') as boot, \
+                patch(mod + 'burn_fw_file') as burn, \
+                patch(mod + 'time.sleep'), \
+                patch(mod + 'os.access', return_value=(kind != "unreadable")):
+            with pytest.raises(SystemExit) as exc:
+                psu_murata.murata_update(5, 0x58, continue_update, str(path), True)
+        assert exc.value.code == 1
+        rev.assert_not_called()
+        status.assert_not_called()
+        boot.assert_not_called()
+        burn.assert_not_called()
