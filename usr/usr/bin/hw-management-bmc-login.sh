@@ -38,6 +38,10 @@ REDFISH_POLL=5
 # Per probe. Above the 3s the client allows a request, so a web server that is
 # still slow to answer its first requests is seen as up rather than as down.
 REDFISH_PROBE_TIMEOUT=10
+# Per connection attempt, as in the client's probe. The kernel of the BMC
+# accepts at once even when its web server is slow, so this only bounds a
+# candidate address nobody owns.
+REDFISH_CONNECT_TIMEOUT=1
 # Once Redfish answers, a login may still meet a service on the BMC that is not
 # quite ready.
 LOGIN_RETRIES=3
@@ -81,15 +85,17 @@ wait_for_bmc_interface()
 	done
 }
 
-# Print the address of the BMC, derived from the address of usb0 the same way
-# the client does it in get_ip_addr(): the BMC is always X.X.X.1.
-bmc_address()
+# Print the candidate addresses of the BMC, derived from the addresses of usb0
+# the same way the client does it in get_ip_addr(): the BMC is X.X.X.1 of each
+# subnet. usb0 can carry more than one subnet, and the BMC may serve only one of
+# them.
+bmc_candidates()
 {
 	local address
 
-	address=$(bmc_interface_address)
-	[ -n "${address}" ] || return 1
-	echo "${address%.*}.1"
+	for address in $(bmc_interface_address); do
+		echo "${address%.*}.1"
+	done | awk '!seen[$0]++'
 }
 
 # Succeed once the Redfish service root of the BMC answers. It is served
@@ -100,60 +106,75 @@ bmc_address()
 bmc_redfish_answers()
 {
 	local bmc=$1
-	local scheme code
+	local scheme out rc code connected
 
 	for scheme in http https; do
-		code=$(curl -k -s -o /dev/null -w '%{http_code}' \
+		out=$(curl -k -s -o /dev/null -w '%{http_code} %{time_connect}' \
+			--connect-timeout "${REDFISH_CONNECT_TIMEOUT}" \
 			--max-time "${REDFISH_PROBE_TIMEOUT}" "${scheme}://${bmc}/redfish/v1" 2>/dev/null)
+		rc=$?
+		read -r code connected <<< "${out}"
 		case "${code}" in
 		[234]??)
 			return 0
 			;;
 		esac
+		# Timed out before connecting: nobody owns the address, and HTTPS would
+		# only time out as well.
+		if [ "${rc}" -eq 28 ] && [ -z "${connected//[0.]/}" ]; then
+			return 1
+		fi
 	done
 	return 1
 }
 
-# Wait for the BMC to serve Redfish. The address is derived again on every
-# probe, as the BMC can go away once more while this waits. Returns 1 when the
-# budget runs out.
+# Wait for the BMC to serve Redfish on any candidate address, and leave the one
+# that answered in BMC_ADDRESS. The candidates are derived again on every probe,
+# as the BMC can go away once more while this waits. Returns 1 when the budget
+# runs out.
 wait_for_bmc_redfish()
 {
 	local start=$SECONDS
 	local deadline=$((SECONDS + REDFISH_TIMEOUT))
 	local waiting=0
-	local bmc
+	local bmc candidates
 
 	while :; do
-		bmc=$(bmc_address)
-		if [ -n "${bmc}" ] && bmc_redfish_answers "${bmc}"; then
-			log_info "BMC login: Redfish service at ${bmc} answered after $((SECONDS - start))s"
-			return 0
-		fi
+		candidates=$(bmc_candidates)
+		for bmc in ${candidates}; do
+			if bmc_redfish_answers "${bmc}"; then
+				BMC_ADDRESS=${bmc}
+				log_info "BMC login: Redfish service at ${bmc} answered after $((SECONDS - start))s"
+				return 0
+			fi
+		done
+		candidates=$(echo ${candidates})
 
 		if [ "${waiting}" -eq 0 ]; then
-			print_function_call "$0" "${TRACE_FN}" "Waiting for the BMC Redfish service at ${bmc}"
+			print_function_call "$0" "${TRACE_FN}" "Waiting for the BMC Redfish service at ${candidates}"
 			waiting=1
 		fi
 		if [ "${SECONDS}" -ge "${deadline}" ]; then
-			log_err "BMC login: Redfish service at ${bmc:-the BMC} did not answer in ${REDFISH_TIMEOUT}s"
+			log_err "BMC login: Redfish service at ${candidates:-the BMC} did not answer in ${REDFISH_TIMEOUT}s"
 			return 1
 		fi
 		sleep "${REDFISH_POLL}"
 	done
 }
 
-# Log in over Redfish. login() reports its own flow and returns a code, which
-# the interpreter has to turn into an exit status for the retry loop.
+# Log in over Redfish, at the address that was seen answering: left to itself
+# the client picks among the candidates on its own, by a connection alone.
+# login() reports its own flow and returns a code, which the interpreter has to
+# turn into an exit status for the retry loop.
 bmc_login()
 {
 	PYTHONPATH="${REDFISH_CLIENT_DIR}" python3 -c "
 import sys
 from hw_management_redfish_client import BMCAccessor, RedfishClient
-ret = BMCAccessor().login()
+ret = BMCAccessor(ip_addr=sys.argv[1]).login()
 print(ret)
 sys.exit(0 if ret == RedfishClient.ERR_CODE_OK else 1)
-"
+" "${BMC_ADDRESS}"
 }
 
 print_function_call "$0" "${TRACE_FN}" "Checking BMC Redfish login started"
