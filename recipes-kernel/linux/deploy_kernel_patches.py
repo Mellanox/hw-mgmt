@@ -270,26 +270,6 @@ def copy_to_candidate_filter(patch, accepted_folder, candidate_folder, kver):
 # ----------------------------------------------------------------------
 
 
-def copy_to_accepted_ver_filter(patch, accepted_folder, candidate_folder, kver):
-    ret = candidate_folder
-    if is_version_greater(kver, patch[CONST.SUBVERSION]):
-        ret = None
-    patch[CONST.PATCH_DST] = CONST.PATCH_ACCEPTED
-    return ret
-
-# ----------------------------------------------------------------------
-
-
-def copy_to_candidate_ver_filter(patch, accepted_folder, candidate_folder, kver):
-    ret = candidate_folder
-    if is_version_greater(kver, patch[CONST.SUBVERSION]):
-        ret = None
-    patch[CONST.PATCH_DST] = CONST.PATCH_CANDIDATE
-    return ret
-
-# ----------------------------------------------------------------------
-
-
 def skip_patch_filter(patch, accepted_folder, candidate_folder, kver):
     patch[CONST.PATCH_DST] = CONST.PATCH_CANDIDATE
     return None
