@@ -4547,7 +4547,7 @@ case $ACTION in
 		# TEMPORARY hw-management mockup values for SIMX
 		if check_simx && [ "$sku" == "HI180" -o "$sku" == "HI181" -o "$sku" == "HI183" -o "$sku" == "HI187" -o \
 						   "$sku" == "HI193" -o "$sku" == "HI194" -o "$sku" == "HI199" -o "$sku" == "HI200" -o \
-						   "$sku" == "HI201" -o "$sku" == "HI203" ]; then
+						   "$sku" == "HI201" ]; then
 			create_simx_mock_tree
 			exit $?
 		fi
@@ -4672,7 +4672,7 @@ case $ACTION in
 		# TEMPORARY hw-management mockup values for SIMX
 		if check_simx && [ "$sku" == "HI180" -o "$sku" == "HI181" -o "$sku" == "HI183" -o "$sku" == "HI187" -o \
 						   "$sku" == "HI193" -o "$sku" == "HI194" -o "$sku" == "HI199" -o "$sku" == "HI200" -o \
-						   "$sku" == "HI201" -o "$sku" == "HI203" ]; then
+						   "$sku" == "HI201" ]; then
 			create_simx_mock_tree
 			exit $?
 		fi
