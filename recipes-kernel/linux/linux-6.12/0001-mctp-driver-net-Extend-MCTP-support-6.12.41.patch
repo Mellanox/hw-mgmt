@@ -13,6 +13,10 @@ shared by the transports: MCTP tracepoints, transport statistics, and
 error-injection helpers (I2C/SPI/USB/socket) used for testing, and
 extends the core MCTP routing, device and socket code accordingly.
 
+The RX reassembly error reporting does not touch a fragment after
+mctp_frag_queue() took ownership of it, and holds a reference on the
+reassembly head while the key lock is dropped.
+
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 ---
  drivers/net/mctp/Kconfig                      |   34 +
@@ -49,9 +53,9 @@ Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
  net/mctp/mctp-socket-error-inject.c           |  221 ++
  net/mctp/mctp-socket-error-inject.h           |   41 +
  net/mctp/neigh.c                              |   16 +
- net/mctp/route.c                              | 1982 +++++++++++++++--
+ net/mctp/route.c                              | 2034 +++++++++++++++--
  net/mctp/test/route-test.c                    |  612 +++--
- 36 files changed, 11971 insertions(+), 589 deletions(-)
+ 36 files changed, 12012 insertions(+), 600 deletions(-)
  create mode 100644 drivers/net/mctp/glacier-spb-ap.h
  create mode 100644 drivers/net/mctp/mctp-i2c-error-inject.c
  create mode 100644 drivers/net/mctp/mctp-i2c-error-inject.h
@@ -11179,7 +11183,7 @@ index 590f64241..66d9b3acb 100644
  }
  
 diff --git a/net/mctp/route.c b/net/mctp/route.c
-index d9c8e5a5f..a62788b09 100644
+index d9c8e5a5f..ef842b3a5 100644
 --- a/net/mctp/route.c
 +++ b/net/mctp/route.c
 @@ -14,8 +14,12 @@
@@ -11571,7 +11575,7 @@ index d9c8e5a5f..a62788b09 100644
  
  	skb->next = NULL;
  	skb->sk = NULL;
-@@ -365,10 +657,134 @@ static int mctp_frag_queue(struct mctp_sk_key *key, struct sk_buff *skb)
+@@ -365,10 +657,151 @@ static int mctp_frag_queue(struct mctp_sk_key *key, struct sk_buff *skb)
  	key->reasm_head->len += skb->len;
  	key->reasm_head->truesize += skb->truesize;
  
@@ -11635,8 +11639,9 @@ index d9c8e5a5f..a62788b09 100644
 +/*
 + * mctp_report_rx_sequence_error - Report RX sequence/size error
 + * @key: RX MCTP key for this transaction (provides addressing for TX key lookup)
-+ * @skb: The failed fragment
-+ * @mh: MCTP header
++ * @dev: Receiving net device (the failed fragment has already been freed by
++ *       mctp_frag_queue(), which takes ownership of the skb on failure too)
++ * @mh: Copy of the MCTP header of the failed fragment
 + * @tag: Tag value
 + * @flags: Lock flags (will be used to release/reacquire key->lock)
 + * @err_code: Error code from mctp_frag_queue (-EINVAL or -EMSGSIZE)
@@ -11648,8 +11653,8 @@ index d9c8e5a5f..a62788b09 100644
 + * report errors for responses to OUR requests.
 + */
 +static void mctp_report_rx_sequence_error(struct mctp_sk_key *key,
-+					  struct sk_buff *skb,
-+					  struct mctp_hdr *mh,
++					  struct net_device *dev,
++					  const struct mctp_hdr *mh,
 +					  unsigned long tag,
 +					  unsigned long *flags,
 +					  int err_code)
@@ -11662,23 +11667,34 @@ index d9c8e5a5f..a62788b09 100644
 +
 +	/* Determine error type and error code to report */
 +	if (err_code == -EMSGSIZE) {
-+		netdev_err(skb->dev,
++		netdev_err(dev,
 +			   "MCTP RX: Message too large - exceeds 64KB limit (src=%u, dest=%u, tag=%lu)\n",
 +			   mh->src, mh->dest, tag & MCTP_HDR_TAG_MASK);
 +		report_errno = EMSGSIZE;
 +	} else {
 +		/* err_code == -EINVAL - sequence error */
-+		netdev_err(skb->dev,
++		netdev_err(dev,
 +			   "MCTP RX: Sequence error - expected %u, got %u (src=%u, dest=%u, tag=%lu)\n",
 +			   exp_seq, this_seq, mh->src, mh->dest,
 +			   tag & MCTP_HDR_TAG_MASK);
 +		report_errno = EPROTO;
 +	}
 +
-+	/* Use first response fragment (reasm_head) for addressing if available.
-+	 * Fall back to failed fragment only if reasm_head is NULL.
++	/* Use the first response fragment (reasm_head) for addressing; the
++	 * failed fragment itself is gone by now.
 +	 */
-+	report_skb = key->reasm_head ? key->reasm_head : skb;
++	report_skb = key->reasm_head;
++	if (!report_skb)
++		return;
++
++	/* Pin the reassembly skb across the window where key->lock is
++	 * dropped below: without a reference, key expiry, socket close,
++	 * MCTP_IOCTL_TAG_DROP or a duplicate SOM on another CPU can steal
++	 * key->reasm_head and free it while we are still reading its MCTP
++	 * header. Neither mctp_lookup_sock_for_error() nor mctp_queue_error()
++	 * consumes the skb, so a plain reference is enough.
++	 */
++	skb_get(report_skb);
 +
 +	/* CRITICAL: Release key->lock BEFORE error reporting to avoid deadlock.
 +	 * mctp_queue_error() needs to acquire keys_lock for TX key lookup, but
@@ -11691,13 +11707,18 @@ index d9c8e5a5f..a62788b09 100644
 +	 * mctp_queue_error() will look up TX key internally and only report
 +	 * if TX key is found (our transaction).
 +	 */
-+	sk = mctp_lookup_sock_for_error(report_skb, skb->dev, key, NULL);
++	sk = mctp_lookup_sock_for_error(report_skb, dev, key, NULL);
 +	if (sk) {
 +		/* Pass RX key - mctp_queue_error will use it to find TX key */
-+		mctp_queue_error(sk, report_skb, report_errno, skb->dev, MCTP_DIR_RX,
-+				 mctp_get_binding_type(skb->dev), key);
++		mctp_queue_error(sk, report_skb, report_errno, dev, MCTP_DIR_RX,
++				 mctp_get_binding_type(dev), key);
 +		sock_put(sk);
 +	}
++
++	/* Drop our reference now that reporting is done; doing it before
++	 * re-acquiring key->lock keeps the free out of the locked section.
++	 */
++	kfree_skb(report_skb);
 +
 +	/* Re-acquire key->lock for caller */
 +	spin_lock_irqsave(&key->lock, *flags);
@@ -11708,7 +11729,7 @@ index d9c8e5a5f..a62788b09 100644
  {
  	struct mctp_sk_key *key, *any_key = NULL;
  	struct net *net = dev_net(skb->dev);
-@@ -392,9 +808,14 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
+@@ -392,9 +825,14 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
  	 */
  	skb_orphan(skb);
  
@@ -11724,7 +11745,7 @@ index d9c8e5a5f..a62788b09 100644
  
  	/* grab header, advance data ptr */
  	mh = mctp_hdr(skb);
-@@ -439,6 +860,7 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
+@@ -439,6 +877,7 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
  			msk = mctp_lookup_bind(net, skb);
  
  		if (!msk) {
@@ -11732,7 +11753,7 @@ index d9c8e5a5f..a62788b09 100644
  			rc = -ENOENT;
  			goto out_unlock;
  		}
-@@ -447,9 +869,14 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
+@@ -447,9 +886,14 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
  		 * pending key.
  		 */
  		if (flags & MCTP_HDR_FLAG_EOM) {
@@ -11748,7 +11769,7 @@ index d9c8e5a5f..a62788b09 100644
  			if (key) {
  				/* we've hit a pending reassembly; not much we
  				 * can do but drop it
-@@ -465,6 +892,14 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
+@@ -465,6 +909,14 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
  		 * packets for this message
  		 */
  		if (!key) {
@@ -11763,28 +11784,25 @@ index d9c8e5a5f..a62788b09 100644
  			key = mctp_key_alloc(msk, netid, mh->dest, mh->src,
  					     tag, GFP_ATOMIC);
  			if (!key) {
-@@ -473,21 +908,42 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
+@@ -472,22 +924,45 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
+ 				goto out_unlock;
  			}
  
- 			/* we can queue without the key lock here, as the
--			 * key isn't observable yet
--			 */
-+			* key isn't observable yet
-+			*/
- 			mctp_frag_queue(key, skb);
-+			
-+			/* Cache message type and payload from first fragment (SOM) for error reporting.
-+			* If middle/end fragments are missing (timeout), we can still report
-+			* the correct message headers to the application.
-+			* Use skb_network_header() not skb->data for consistency.
-+			*/
-+			if (skb && skb->len > sizeof(struct mctp_hdr)) {
++			/* Cache message type and payload from this first
++			 * fragment (SOM) for error reporting. If middle/end
++			 * fragments are missing (timeout), we can still report
++			 * the correct message headers to the application.
++			 * This must happen before mctp_frag_queue(), which
++			 * takes ownership of the skb.
++			 * Use skb_network_header() not skb->data for consistency.
++			 */
++			if (skb->len > sizeof(struct mctp_hdr)) {
 +				u8 *msg_start = (u8 *)skb_network_header(skb);
 +				size_t payload_offset, available, capture_len;
-+				
++
 +				/* Capture message type (first byte after MCTP header) */
 +				key->orig_msg_type = *(msg_start + sizeof(struct mctp_hdr));
-+				
++
 +				/* Capture first 32 bytes of payload (after message type) for RX timeout errors */
 +				payload_offset = sizeof(struct mctp_hdr) + 1;
 +				if (skb->len > payload_offset) {
@@ -11795,6 +11813,10 @@ index d9c8e5a5f..a62788b09 100644
 +				}
 +			}
 +
+ 			/* we can queue without the key lock here, as the
+ 			 * key isn't observable yet
+ 			 */
+ 			mctp_frag_queue(key, skb);
 +			skb = NULL;
  
  			/* if the key_add fails, we've raced with another
@@ -11814,7 +11836,7 @@ index d9c8e5a5f..a62788b09 100644
  
  			/* we don't need to release key->lock on exit, so
  			 * clean up here and suppress the unlock via
-@@ -505,8 +961,7 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
+@@ -505,8 +980,7 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
  				key = NULL;
  			} else {
  				rc = mctp_frag_queue(key, skb);
@@ -11824,7 +11846,7 @@ index d9c8e5a5f..a62788b09 100644
  			}
  		}
  
-@@ -516,24 +971,38 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
+@@ -516,24 +990,49 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
  		 */
  
  		/* we need to be continuing an existing reassembly... */
@@ -11834,16 +11856,27 @@ index d9c8e5a5f..a62788b09 100644
 -		else
 +			mctp_report_rx_missing_som(key, skb, mh, tag, &f);
 +		} else {
++			struct net_device *rxdev = skb->dev;
++			struct mctp_hdr fraghdr = *mh;
++
  			rc = mctp_frag_queue(key, skb);
-+			
+ 
++			/* mctp_frag_queue() owns the skb now, in both the
++			 * success and the failure case; do not touch it (or
++			 * @mh, which points into it) on the error paths.
++			 */
 +			if (rc == -EINVAL || rc == -EMSGSIZE) {
-+				/* Reassembly failure: sequence error (-EINVAL) or message too large (-EMSGSIZE) */
-+				mctp_report_rx_sequence_error(key, skb, mh, tag, &f, rc);
++				/* Reassembly failure: sequence error (-EINVAL)
++				 * or message too large (-EMSGSIZE)
++				 */
++				mctp_report_rx_sequence_error(key, rxdev,
++							      &fraghdr, tag,
++							      &f, rc);
 +			}
 +
 +			skb = NULL;
 +		}
- 
++
  		if (rc)
  			goto out_unlock;
  
@@ -11869,7 +11902,7 @@ index d9c8e5a5f..a62788b09 100644
  			__mctp_key_done_in(key, net, f, MCTP_TRACE_KEY_REPLIED);
  			key = NULL;
  		}
-@@ -556,39 +1025,48 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
+@@ -556,39 +1055,48 @@ static int mctp_route_input(struct mctp_route *route, struct sk_buff *skb)
  	return rc;
  }
  
@@ -11936,7 +11969,7 @@ index d9c8e5a5f..a62788b09 100644
  			daddr = daddr_buf;
  	}
  
-@@ -599,8 +1077,22 @@ static int mctp_route_output(struct mctp_route *route, struct sk_buff *skb)
+@@ -599,8 +1107,22 @@ static int mctp_route_output(struct mctp_route *route, struct sk_buff *skb)
  		return -EHOSTUNREACH;
  	}
  
@@ -11960,7 +11993,7 @@ index d9c8e5a5f..a62788b09 100644
  	rc = dev_queue_xmit(skb);
  	if (rc)
  		rc = net_xmit_errno(rc);
-@@ -612,7 +1104,8 @@ static int mctp_route_output(struct mctp_route *route, struct sk_buff *skb)
+@@ -612,7 +1134,8 @@ static int mctp_route_output(struct mctp_route *route, struct sk_buff *skb)
  static void mctp_route_release(struct mctp_route *rt)
  {
  	if (refcount_dec_and_test(&rt->refs)) {
@@ -11970,7 +12003,7 @@ index d9c8e5a5f..a62788b09 100644
  		kfree_rcu(rt, rcu);
  	}
  }
-@@ -628,7 +1121,7 @@ static struct mctp_route *mctp_route_alloc(void)
+@@ -628,7 +1151,7 @@ static struct mctp_route *mctp_route_alloc(void)
  
  	INIT_LIST_HEAD(&rt->list);
  	refcount_set(&rt->refs, 1);
@@ -11979,7 +12012,7 @@ index d9c8e5a5f..a62788b09 100644
  
  	return rt;
  }
-@@ -648,13 +1141,13 @@ int mctp_default_net_set(struct net *net, unsigned int index)
+@@ -648,13 +1171,13 @@ int mctp_default_net_set(struct net *net, unsigned int index)
  
  /* tag management */
  static void mctp_reserve_tag(struct net *net, struct mctp_sk_key *key,
@@ -11995,7 +12028,7 @@ index d9c8e5a5f..a62788b09 100644
  	timer_reduce(&msk->key_expiry, key->expiry);
  
  	/* we hold the net->key_lock here, allowing updates to both
-@@ -671,7 +1164,8 @@ static void mctp_reserve_tag(struct net *net, struct mctp_sk_key *key,
+@@ -671,7 +1194,8 @@ static void mctp_reserve_tag(struct net *net, struct mctp_sk_key *key,
  struct mctp_sk_key *mctp_alloc_local_tag(struct mctp_sock *msk,
  					 unsigned int netid,
  					 mctp_eid_t local, mctp_eid_t peer,
@@ -12005,7 +12038,7 @@ index d9c8e5a5f..a62788b09 100644
  {
  	struct net *net = sock_net(&msk->sk);
  	struct netns_mctp *mns = &net->mctp;
-@@ -735,7 +1229,7 @@ struct mctp_sk_key *mctp_alloc_local_tag(struct mctp_sock *msk,
+@@ -735,7 +1259,7 @@ struct mctp_sk_key *mctp_alloc_local_tag(struct mctp_sock *msk,
  
  	if (tagbits) {
  		key->tag = __ffs(tagbits);
@@ -12014,7 +12047,7 @@ index d9c8e5a5f..a62788b09 100644
  		trace_mctp_key_acquire(key);
  
  		key->manual_alloc = manual;
-@@ -801,10 +1295,16 @@ static struct mctp_sk_key *mctp_lookup_prealloc_tag(struct mctp_sock *msk,
+@@ -801,10 +1325,16 @@ static struct mctp_sk_key *mctp_lookup_prealloc_tag(struct mctp_sock *msk,
  }
  
  /* routing lookups */
@@ -12032,7 +12065,7 @@ index d9c8e5a5f..a62788b09 100644
  		rt->min <= eid && rt->max >= eid;
  }
  
-@@ -813,61 +1313,284 @@ static bool mctp_rt_compare_exact(struct mctp_route *rt1,
+@@ -813,81 +1343,317 @@ static bool mctp_rt_compare_exact(struct mctp_route *rt1,
  				  struct mctp_route *rt2)
  {
  	ASSERT_RTNL();
@@ -12122,15 +12155,12 @@ index d9c8e5a5f..a62788b09 100644
 +void mctp_dst_release(struct mctp_dst *dst)
 +{
 +	mctp_dev_put(dst->dev);
- }
- 
--static struct mctp_route *mctp_route_lookup_null(struct net *net,
--						 struct net_device *dev)
++}
++
 +static struct mctp_route *mctp_route_lookup_single(struct net *net,
 +						   unsigned int dnet,
 +						   mctp_eid_t daddr)
- {
--	struct mctp_route *tmp, *rt = NULL;
++{
 +	struct mctp_route *rt;
 +
 +	list_for_each_entry_rcu(rt, &net->mctp.routes, list) {
@@ -12139,12 +12169,15 @@ index d9c8e5a5f..a62788b09 100644
 +	}
 +
 +	return NULL;
-+}
-+
+ }
+ 
+-static struct mctp_route *mctp_route_lookup_null(struct net *net,
+-						 struct net_device *dev)
 +/* populates *dst on successful lookup, if set */
 +int mctp_route_lookup(struct net *net, unsigned int dnet,
 +		      mctp_eid_t daddr, struct mctp_dst *dst)
-+{
+ {
+-	struct mctp_route *tmp, *rt = NULL;
 +	const unsigned int max_depth = 32;
 +	unsigned int depth, mtu = 0;
 +	int rc = -EHOSTUNREACH;
@@ -12191,16 +12224,31 @@ index d9c8e5a5f..a62788b09 100644
 -				  unsigned int mtu, u8 tag)
 +static int mctp_route_lookup_null(struct net *net, struct net_device *dev,
 +				  struct mctp_dst *dst)
-+{
+ {
+-	const unsigned int hlen = sizeof(struct mctp_hdr);
+-	struct mctp_hdr *hdr, *hdr2;
+-	unsigned int pos, size, headroom;
+-	struct sk_buff *skb2;
+-	int rc;
+-	u8 seq;
 +	int rc = -EHOSTUNREACH;
 +	struct mctp_route *rt;
-+
+ 
+-	hdr = mctp_hdr(skb);
+-	seq = 0;
+-	rc = 0;
 +	rcu_read_lock();
-+
+ 
+-	if (mtu < hlen + 1) {
+-		kfree_skb(skb);
+-		return -EMSGSIZE;
+-	}
 +	list_for_each_entry_rcu(rt, &net->mctp.routes, list) {
 +		if (rt->dst_type != MCTP_ROUTE_DIRECT || rt->type != RTN_LOCAL)
 +			continue;
-+
+ 
+-	/* keep same headroom as the original skb */
+-	headroom = skb_headroom(skb);
 +		if (rt->dev->dev != dev)
 +			continue;
 +
@@ -12222,14 +12270,12 @@ index d9c8e5a5f..a62788b09 100644
 +					unsigned int mtu, u8 tag,
 +					unsigned int batch_hdr_len,
 +					unsigned int batch_max_xfer)
- {
- 	const unsigned int hlen = sizeof(struct mctp_hdr);
- 	struct mctp_hdr *hdr, *hdr2;
++{
++	const unsigned int hlen = sizeof(struct mctp_hdr);
++	struct mctp_hdr *hdr, *hdr2;
 +	struct mctp_skb_cb *cb;
 +	struct sk_buff *batch_skb;
- 	unsigned int pos, size, headroom;
--	struct sk_buff *skb2;
--	int rc;
++	unsigned int pos, size, headroom;
 +	unsigned int total_len, num_frags;
 +	unsigned int skb_pos;
 +	u8 *batch_data;
@@ -12341,13 +12387,17 @@ index d9c8e5a5f..a62788b09 100644
 +	unsigned int batch_hdr_len;
 +	unsigned int batch_max_xfer;
 +	int rc;
- 	u8 seq;
- 
- 	hdr = mctp_hdr(skb);
-@@ -879,6 +1602,16 @@ static int mctp_do_fragment_route(struct mctp_route *rt, struct sk_buff *skb,
- 		return -EMSGSIZE;
- 	}
- 
++	u8 seq;
++
++	hdr = mctp_hdr(skb);
++	seq = 0;
++	rc = 0;
++
++	if (mtu < hlen + 1) {
++		kfree_skb(skb);
++		return -EMSGSIZE;
++	}
++
 +	/* If batching is enabled on the device, use the batch path */
 +	if (dst->dev && dst->dev->tx_batching_enabled) {
 +		batch_hdr_len = dst->dev->tx_batch_hdr_len;
@@ -12358,10 +12408,10 @@ index d9c8e5a5f..a62788b09 100644
 +							   batch_max_xfer);
 +	}
 +
- 	/* keep same headroom as the original skb */
- 	headroom = skb_headroom(skb);
++	/* keep same headroom as the original skb */
++	headroom = skb_headroom(skb);
  
-@@ -886,8 +1619,11 @@ static int mctp_do_fragment_route(struct mctp_route *rt, struct sk_buff *skb,
+ 	/* we've got the header */
  	skb_pull(skb, hlen);
  
  	for (pos = 0; pos < skb->len;) {
@@ -12373,7 +12423,7 @@ index d9c8e5a5f..a62788b09 100644
  
  		skb2 = alloc_skb(headroom + hlen + size, GFP_KERNEL);
  		if (!skb2) {
-@@ -921,7 +1657,7 @@ static int mctp_do_fragment_route(struct mctp_route *rt, struct sk_buff *skb,
+@@ -921,7 +1687,7 @@ static int mctp_do_fragment_route(struct mctp_route *rt, struct sk_buff *skb,
  		if (pos == 0)
  			hdr2->flags_seq_tag |= MCTP_HDR_FLAG_SOM;
  
@@ -12382,7 +12432,7 @@ index d9c8e5a5f..a62788b09 100644
  			hdr2->flags_seq_tag |= MCTP_HDR_FLAG_EOM;
  
  		hdr2->flags_seq_tag |= seq << MCTP_HDR_SEQ_SHIFT;
-@@ -933,7 +1669,7 @@ static int mctp_do_fragment_route(struct mctp_route *rt, struct sk_buff *skb,
+@@ -933,7 +1699,7 @@ static int mctp_do_fragment_route(struct mctp_route *rt, struct sk_buff *skb,
  		skb_ext_copy(skb2, skb);
  
  		/* do route */
@@ -12391,7 +12441,7 @@ index d9c8e5a5f..a62788b09 100644
  		if (rc)
  			break;
  
-@@ -945,68 +1681,34 @@ static int mctp_do_fragment_route(struct mctp_route *rt, struct sk_buff *skb,
+@@ -945,68 +1711,34 @@ static int mctp_do_fragment_route(struct mctp_route *rt, struct sk_buff *skb,
  	return rc;
  }
  
@@ -12421,9 +12471,7 @@ index d9c8e5a5f..a62788b09 100644
 -
 -	} else if (cb->ifindex) {
 -		struct net_device *dev;
-+	KUNIT_STATIC_STUB_REDIRECT(mctp_local_output, sk, dst, skb, daddr,
-+				   req_tag);
- 
+-
 -		ext_rt = true;
 -		rt = &tmp_rt;
 -
@@ -12444,7 +12492,9 @@ index d9c8e5a5f..a62788b09 100644
 -		 */
 -		rt->output = mctp_route_output;
 -		rt->mtu = 0;
--
++	KUNIT_STATIC_STUB_REDIRECT(mctp_local_output, sk, dst, skb, daddr,
++				   req_tag);
+ 
 -	} else {
 -		rc = -EINVAL;
 -		goto out_free;
@@ -12469,7 +12519,7 @@ index d9c8e5a5f..a62788b09 100644
  
  	if (rc)
  		goto out_release;
-@@ -1015,9 +1717,15 @@ int mctp_local_output(struct sock *sk, struct mctp_route *rt,
+@@ -1015,9 +1747,15 @@ int mctp_local_output(struct sock *sk, struct mctp_route *rt,
  		if (req_tag & MCTP_TAG_PREALLOC)
  			key = mctp_lookup_prealloc_tag(msk, netid, daddr,
  						       req_tag, &tag);
@@ -12487,7 +12537,7 @@ index d9c8e5a5f..a62788b09 100644
  
  		if (IS_ERR(key)) {
  			rc = PTR_ERR(key);
-@@ -1032,15 +1740,13 @@ int mctp_local_output(struct sock *sk, struct mctp_route *rt,
+@@ -1032,15 +1770,13 @@ int mctp_local_output(struct sock *sk, struct mctp_route *rt,
  		tag = req_tag & MCTP_TAG_MASK;
  	}
  
@@ -12505,7 +12555,7 @@ index d9c8e5a5f..a62788b09 100644
  
  	/* set up common header fields */
  	hdr = mctp_hdr(skb);
-@@ -1048,86 +1754,108 @@ int mctp_local_output(struct sock *sk, struct mctp_route *rt,
+@@ -1048,86 +1784,108 @@ int mctp_local_output(struct sock *sk, struct mctp_route *rt,
  	hdr->dest = daddr;
  	hdr->src = saddr;
  
@@ -12519,7 +12569,7 @@ index d9c8e5a5f..a62788b09 100644
 +		size_t payload_offset, available, capture_len;
 +
 +		spin_lock_irqsave(&key->lock, flags2);
- 
++
 +		/* Capture message type (first byte after MCTP header) */
 +		key->orig_msg_type = *((u8 *)(skb->data + sizeof(struct mctp_hdr)));
 +
@@ -12527,7 +12577,7 @@ index d9c8e5a5f..a62788b09 100644
 +		payload_offset = sizeof(struct mctp_hdr) + 1;
 +		available = skb->len - payload_offset;
 +		capture_len = min_t(size_t, available, sizeof(key->orig_payload));
-+
+ 
 +		if (capture_len > 0) {
 +			memcpy(key->orig_payload, skb->data + payload_offset, capture_len);
 +			key->orig_payload_len = capture_len;
@@ -12650,7 +12700,7 @@ index d9c8e5a5f..a62788b09 100644
  	struct mctp_route *rt, *tmp;
  	mctp_eid_t daddr_end;
  	bool dropped;
-@@ -1141,9 +1869,11 @@ static int mctp_route_remove(struct mctp_dev *mdev, mctp_eid_t daddr_start,
+@@ -1141,9 +1899,11 @@ static int mctp_route_remove(struct mctp_dev *mdev, mctp_eid_t daddr_start,
  	ASSERT_RTNL();
  
  	list_for_each_entry_safe(rt, tmp, &net->mctp.routes, list) {
@@ -12663,7 +12713,7 @@ index d9c8e5a5f..a62788b09 100644
  			list_del_rcu(&rt->list);
  			/* TODO: immediate RTM_DELROUTE */
  			mctp_route_release(rt);
-@@ -1156,12 +1886,32 @@ static int mctp_route_remove(struct mctp_dev *mdev, mctp_eid_t daddr_start,
+@@ -1156,12 +1916,32 @@ static int mctp_route_remove(struct mctp_dev *mdev, mctp_eid_t daddr_start,
  
  int mctp_route_add_local(struct mctp_dev *mdev, mctp_eid_t addr)
  {
@@ -12698,7 +12748,7 @@ index d9c8e5a5f..a62788b09 100644
  }
  
  /* removes all entries for a given device */
-@@ -1172,7 +1922,7 @@ void mctp_route_remove_dev(struct mctp_dev *mdev)
+@@ -1172,7 +1952,7 @@ void mctp_route_remove_dev(struct mctp_dev *mdev)
  
  	ASSERT_RTNL();
  	list_for_each_entry_safe(rt, tmp, &net->mctp.routes, list) {
@@ -12707,7 +12757,7 @@ index d9c8e5a5f..a62788b09 100644
  			list_del_rcu(&rt->list);
  			/* TODO: immediate RTM_DELROUTE */
  			mctp_route_release(rt);
-@@ -1180,6 +1930,37 @@ void mctp_route_remove_dev(struct mctp_dev *mdev)
+@@ -1180,6 +1960,37 @@ void mctp_route_remove_dev(struct mctp_dev *mdev)
  	}
  }
  
@@ -12745,7 +12795,7 @@ index d9c8e5a5f..a62788b09 100644
  /* Incoming packet-handling */
  
  static int mctp_pkttype_receive(struct sk_buff *skb, struct net_device *dev,
-@@ -1189,8 +1970,9 @@ static int mctp_pkttype_receive(struct sk_buff *skb, struct net_device *dev,
+@@ -1189,8 +2000,9 @@ static int mctp_pkttype_receive(struct sk_buff *skb, struct net_device *dev,
  	struct net *net = dev_net(dev);
  	struct mctp_dev *mdev;
  	struct mctp_skb_cb *cb;
@@ -12756,7 +12806,7 @@ index d9c8e5a5f..a62788b09 100644
  
  	rcu_read_lock();
  	mdev = __mctp_dev_get(dev);
-@@ -1232,17 +2014,39 @@ static int mctp_pkttype_receive(struct sk_buff *skb, struct net_device *dev,
+@@ -1232,17 +2044,39 @@ static int mctp_pkttype_receive(struct sk_buff *skb, struct net_device *dev,
  	cb->net = READ_ONCE(mdev->net);
  	cb->ifindex = dev->ifindex;
  
@@ -12802,7 +12852,7 @@ index d9c8e5a5f..a62788b09 100644
  	mctp_dev_put(mdev);
  
  	return NET_RX_SUCCESS;
-@@ -1264,19 +2068,28 @@ static const struct nla_policy rta_mctp_policy[RTA_MAX + 1] = {
+@@ -1264,19 +2098,28 @@ static const struct nla_policy rta_mctp_policy[RTA_MAX + 1] = {
  	[RTA_DST]		= { .type = NLA_U8 },
  	[RTA_METRICS]		= { .type = NLA_NESTED },
  	[RTA_OIF]		= { .type = NLA_U32 },
@@ -12839,7 +12889,7 @@ index d9c8e5a5f..a62788b09 100644
  	int rc;
  
  	rc = nlmsg_parse(nlh, sizeof(struct rtmsg), tb, RTA_MAX,
-@@ -1292,11 +2105,44 @@ static int mctp_route_nlparse(struct sk_buff *skb, struct nlmsghdr *nlh,
+@@ -1292,11 +2135,44 @@ static int mctp_route_nlparse(struct sk_buff *skb, struct nlmsghdr *nlh,
  	}
  	*daddr_start = nla_get_u8(tb[RTA_DST]);
  
@@ -12887,7 +12937,7 @@ index d9c8e5a5f..a62788b09 100644
  
  	*rtm = nlmsg_data(nlh);
  	if ((*rtm)->rtm_family != AF_MCTP) {
-@@ -1304,82 +2150,157 @@ static int mctp_route_nlparse(struct sk_buff *skb, struct nlmsghdr *nlh,
+@@ -1304,82 +2180,157 @@ static int mctp_route_nlparse(struct sk_buff *skb, struct nlmsghdr *nlh,
  		return -EINVAL;
  	}
  
@@ -13080,7 +13130,7 @@ index d9c8e5a5f..a62788b09 100644
  	return rc;
  }
  
-@@ -1405,7 +2326,6 @@ static int mctp_fill_rtinfo(struct sk_buff *skb, struct mctp_route *rt,
+@@ -1405,7 +2356,6 @@ static int mctp_fill_rtinfo(struct sk_buff *skb, struct mctp_route *rt,
  	hdr->rtm_tos = 0;
  	hdr->rtm_table = RT_TABLE_DEFAULT;
  	hdr->rtm_protocol = RTPROT_STATIC; /* everything is user-defined */
@@ -13088,7 +13138,7 @@ index d9c8e5a5f..a62788b09 100644
  	hdr->rtm_type = rt->type;
  
  	if (nla_put_u8(skb, RTA_DST, rt->min))
-@@ -1422,13 +2342,17 @@ static int mctp_fill_rtinfo(struct sk_buff *skb, struct mctp_route *rt,
+@@ -1422,13 +2372,17 @@ static int mctp_fill_rtinfo(struct sk_buff *skb, struct mctp_route *rt,
  
  	nla_nest_end(skb, metrics);
  
@@ -13109,7 +13159,7 @@ index d9c8e5a5f..a62788b09 100644
  	nlmsg_end(skb, nlh);
  
  	return 0;
-@@ -1534,6 +2458,602 @@ void mctp_routes_exit(void)
+@@ -1534,6 +2488,602 @@ void mctp_routes_exit(void)
  	dev_remove_pack(&mctp_packet_type);
  }
  
