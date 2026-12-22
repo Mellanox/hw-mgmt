@@ -23,7 +23,7 @@ import pdb
 #############################
 # pylint: disable=c0301,W0105
 
-VERSION = "0.9.2"
+VERSION = "0.9.3"
 
 
 class CONST(object):
@@ -355,6 +355,11 @@ def filter_patch_list(patch_list, src_folder, accepted_folder, candidate_folder,
         take_strong = nos in take_list or nos in os_list
         skip_strong = nos in skip_list
         if from_list and not any(is_version_greater(kver, v) for v in from_list):
+            continue
+        # The change is part of the kernel from "subversion" on, so the patch
+        # cannot apply there. take[]/os[] must not bring it back.
+        subversion = patch.get(CONST.SUBVERSION)
+        if subversion and is_version_greater(kver, subversion):
             continue
         if (take_strong and skip_strong) or ("ALL" in take_list and "ALL" in skip_list) or "ALL" in os_list:
             print("ERR: Conflict in patch status options\n{} : {}".format(patch[CONST.PATCH_NAME], patch[CONST.STATUS]))
