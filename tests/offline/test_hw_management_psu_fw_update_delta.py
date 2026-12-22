@@ -144,3 +144,73 @@ class TestHeaderParsing:
 
 if __name__ == '__main__':
     pytest.main([__file__, '-v', '--tb=short'])
+
+
+class TestUpdateDeltaValidatesFileBeforeTouchingPsu:
+    """The PSU must not be put in upload mode when the firmware file is unusable."""
+
+    @staticmethod
+    def _run(path):
+        with patch('hw_management_psu_fw_update_delta.read_mfr_fw_revision', return_value="1.0") as rev, \
+                patch('hw_management_psu_fw_update_delta.write_mfr_fw_upload_mode') as set_mode, \
+                patch('hw_management_psu_fw_update_delta.read_mfr_fw_upload_mode') as get_mode, \
+                patch('hw_management_psu_fw_update_delta.time.sleep'):
+            with pytest.raises(SystemExit) as exc:
+                psu_delta.update_delta(5, 0x58, str(path))
+        return exc.value.code, set_mode, get_mode, rev
+
+    def test_missing_file_exits_before_upload_mode(self, tmp_path):
+        code, set_mode, get_mode, _ = self._run(tmp_path / "nope.bin")
+        assert code == 1
+        set_mode.assert_not_called()
+        get_mode.assert_not_called()
+
+    def test_directory_instead_of_file(self, tmp_path):
+        code, set_mode, _, _ = self._run(tmp_path)
+        assert code == 1
+        set_mode.assert_not_called()
+
+    def test_file_shorter_than_header_exits_before_upload_mode(self, tmp_path):
+        fw = tmp_path / "short.bin"
+        fw.write_bytes(b"\x00" * 31)
+        code, set_mode, _, _ = self._run(fw)
+        assert code == 1
+        set_mode.assert_not_called()
+
+    def test_empty_file(self, tmp_path):
+        fw = tmp_path / "empty.bin"
+        fw.write_bytes(b"")
+        code, set_mode, _, _ = self._run(fw)
+        assert code == 1
+        set_mode.assert_not_called()
+
+    def test_unreadable_file(self, tmp_path):
+        fw = tmp_path / "fw.bin"
+        fw.write_bytes(b"\x00" * 64)
+        with patch('hw_management_psu_fw_update_delta.os.access', return_value=False):
+            code, set_mode, _, _ = self._run(fw)
+        assert code == 1
+        set_mode.assert_not_called()
+
+    def test_header_read_failure_leaves_upload_mode(self, tmp_path):
+        """If the header still cannot be read after entering upload mode, the PSU is put back to normal mode."""
+        fw = tmp_path / "fw.bin"
+        fw.write_bytes(b"\x00" * 64)
+
+        class _EofArray:
+            def __init__(self, *a):
+                pass
+
+            def fromfile(self, *a):
+                raise EOFError
+
+        with patch('hw_management_psu_fw_update_delta.read_mfr_fw_revision', return_value="1.0"), \
+                patch('hw_management_psu_fw_update_delta.write_mfr_fw_upload_mode') as set_mode, \
+                patch('hw_management_psu_fw_update_delta.read_mfr_fw_upload_mode',
+                      return_value="Enter Firmware upload mode."), \
+                patch('hw_management_psu_fw_update_delta.array.array', _EofArray), \
+                patch('hw_management_psu_fw_update_delta.time.sleep'):
+            with pytest.raises(SystemExit) as exc:
+                psu_delta.update_delta(5, 0x58, str(fw))
+        assert exc.value.code == 1
+        assert [c.args[2] for c in set_mode.call_args_list] == [1, 0]

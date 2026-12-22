@@ -220,6 +220,12 @@ def murata_update(i2c_bus, i2c_addr, continue_update, fw_filename, primary):
     @summary: Murata PSU update.
     """
     current_fw_rev = ""
+    # Validate the image before touching the PSU: once it is powered down
+    # into bootloader mode a bad file would leave it there.
+    if not os.path.isfile(fw_filename) or not os.access(fw_filename, os.R_OK):
+        print("FW file {} not found or not readable.".format(fw_filename))
+        exit(1)
+
     # If coninue_update skip entering to boot_mode.
     if not continue_update:
         # 1. Read current firmware revision using command the READ_MFG_FW_REVISION.

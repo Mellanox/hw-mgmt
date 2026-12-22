@@ -334,6 +334,15 @@ def update_delta(i2c_bus, i2c_addr, fw_filename):
     current_fw_rev = read_mfr_fw_revision(i2c_bus, i2c_addr)
     print(current_fw_rev)
 
+    # Make sure the image is usable before touching the PSU: once it is in
+    # upload mode a bad file would leave it there.
+    if not os.path.isfile(fw_filename) or not os.access(fw_filename, os.R_OK):
+        print("FW file {} not found or not readable.".format(fw_filename))
+        exit(1)
+    if os.path.getsize(fw_filename) < 32:
+        print("FW file is too small to contain a header.")
+        exit(1)
+
     retry_cnt = 0
     while True:
         # Put PSU into FW update mode.
@@ -354,6 +363,8 @@ def update_delta(i2c_bus, i2c_addr, fw_filename):
                 byte_array.fromfile(fw_file, 32)
             except EOFError:
                 print("Fail read FW header.")
+                # Put PSU back to normal mode
+                write_mfr_fw_upload_mode(i2c_bus, i2c_addr, 0)
                 exit(1)
             data_list = byte_array.tolist()
             mfr_model = psu_upd_cmn.pmbus_read_mfr_model(i2c_bus, i2c_addr)
@@ -464,6 +475,10 @@ if __name__ == '__main__':
 
     if not vars(args)['input_file']:
         parser.error('The --input_file(-i) is required')
+        exit(1)
+
+    if not os.path.isfile(args.input_file) or not os.access(args.input_file, os.R_OK):
+        print("FW file {} not found or not readable.".format(args.input_file))
         exit(1)
 
     psu_upd_cmn.pmbus_read_mfr_id(args.i2c_bus, args.i2c_addr)
