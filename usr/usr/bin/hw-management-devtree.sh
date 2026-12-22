@@ -313,9 +313,7 @@ declare -A n5110ld_platform_alternatives=(["adt75_0"]="adt75 0x49 6 mng_amb" \
 						["tmp102_0"]="tmp102 0x49 6 mng_amb" \
 						["stts751_0"]="stts751 0x49 6 mng_amb" \
 						["emc1412_1"]="emc1403 0x4c 6 fpga" \
-						["lm90_1"]="lm90 0x4c 6 fpga" \
-						["24c512_0"]="24c512 0x50 6 mgmt_fruid_info" \
-						["24c512_1"]="24c512 0x51 6 mgmt_fru_info")
+						["lm90_1"]="lm90 0x4c 6 fpga")
 
 declare -A bmc_n5110ld_platform_alternatives=(["adt75_0"]="adt75 0x49 20 mng_amb" \
 						["tmp102_0"]="tmp102 0x49 20 mng_amb" \
