@@ -6,6 +6,20 @@
 # This script is used as standalone for debug. 
 
 source hw-management-bmc-helpers.sh
+# hw-management-bmc-devtree.sh logs through log_info/log_err, which are defined
+# by hw-management-bmc.sh and not available when this tool runs standalone.
+if ! declare -F log_info >/dev/null; then
+	log_info()
+	{
+		logger -t "hw-management" -p daemon.info "$@"
+	}
+fi
+if ! declare -F log_err >/dev/null; then
+	log_err()
+	{
+		logger -t "hw-management" -p daemon.err "$@"
+	}
+fi
 source hw-management-bmc-devtree.sh
 board_type=$(<"$board_type_file")
 cpu_type=$(<"$config_path"/cpu_type)
