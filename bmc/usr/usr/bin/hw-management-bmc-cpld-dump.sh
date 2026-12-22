@@ -154,7 +154,7 @@ take_cpld_dump()
 	fi
 
 	if ! timeout 20s bash -c ". $(printf '%q' "$_my_script"); take_cpld_dump_internal" >"$out" 2>&1; then
-		log_message warning "CPLD dump command timed out or returned non-zero (partial data may be in $out)"
+		log_message warning "CPLD dump command timed out or returned non-zero (output in $out may be empty or incomplete)"
 	fi
 
 	log_message info "CPLD data collection completed"
