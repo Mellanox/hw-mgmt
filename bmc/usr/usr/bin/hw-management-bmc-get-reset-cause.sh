@@ -36,7 +36,7 @@
 #   Note: SRST (bit0), not EXTRST (bit1), distinguishes soft_reboot vs unknown
 #   when warm evidence is present. No-WDT/EXTRST-clear is unknown, not soft.
 # Hardware / domain-detail flags under OUT_DIR/domains/.
-# Kernel restart reason (patch 0015-watchdog-aspeed-tag-restart-reason-in-WDT-
+# Kernel restart reason (patch 0030-watchdog-aspeed-tag-restart-reason-in-WDT-
 # reload-val): watchdogN/last_restart exists only on a watchdog node with
 # aspeed,restart-reason-tag. It splits a WDT0 reset, which the SCU logs show the
 # same way for all four, into domains/reset_kernel_reboot | reset_kernel_panic |
