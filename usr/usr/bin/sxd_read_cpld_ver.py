@@ -18,7 +18,7 @@ parser = argparse.ArgumentParser(description='SXD-API MSCI example')
 parser.add_argument('-c', '--command', dest='command', default=0, type=int, help='Read CPLD version command')
 parser.add_argument('-i', '--idx', dest='index', default=0, type=int, help='CPLD index')
 parser.add_argument('-s', '--strict', dest='strict', default=0, type=int, help='Print only version')
-parser.add_argument('-r', '--retry', dest='retry', default=(POLL_TIMEOUT / POLL_TIME), type=int, help='CPLD read retry count')
+parser.add_argument('-r', '--retry', dest='retry', default=(POLL_TIMEOUT // POLL_TIME), type=int, help='CPLD read retry count')
 args = parser.parse_args()
 msci_command = args.command
 
