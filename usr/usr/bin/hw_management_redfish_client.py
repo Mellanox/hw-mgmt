@@ -15,6 +15,7 @@ import os
 import sys
 import base64
 import fcntl
+import socket
 import stat
 
 # TBD:
@@ -499,13 +500,21 @@ class BMCAccessor(object):
     LOCK_FILE_MODE = 0o666
     FLOCK_TIMEOUT_SEC = 10
     LEGACY_PLATFORM_PATTERN = r'N5\d{3}_LD'
+    # Redfish ports probed, per candidate, when usb0 carries more than one
+    # subnet. Nobody answers ARP for an address the BMC does not own, so the
+    # timeout is the cost of each candidate ahead of the one that answers.
+    BMC_INTERFACE = 'usb0'
+    BMC_PROBE_PORTS = (80, 443)
+    BMC_PROBE_TIMEOUT = 1
 
-    def __init__(self, logger=None):
+    def __init__(self, logger=None, ip_addr=None):
         # TBD: Token persistency.
         self.logger = logger
 
+        # A caller that has already found the BMC answering passes its
+        # address, so the requests go to that one.
         self.rf_client = RedfishClient(BMCAccessor.CURL_PATH,
-                                       self.get_ip_addr(),
+                                       ip_addr or self.get_ip_addr(),
                                        BMCAccessor.BMC_NOS_ACCOUNT,
                                        self.get_login_password())
 
@@ -520,10 +529,9 @@ class BMCAccessor(object):
         else:
             print(message)
 
-    def get_ip_addr(self):
-        # Return BMC IP address. get usb0 IP address and replace the last
-        # byte with '1'.
-        # The assumption is that BMC IP address is always X.X.X.1.
+    def _get_usb0_addrs(self):
+        # Return the IPv4 addresses of usb0, in the order the kernel lists
+        # them. Empty when the interface is missing or has no address.
         cmd = "/usr/sbin/ip -o -4 addr list usb0 | awk -F ' *|/' '{print $4}'"
         result = subprocess.run(cmd,
                                 stdout=subprocess.PIPE,
@@ -531,12 +539,65 @@ class BMCAccessor(object):
                                 shell=True,
                                 universal_newlines=True)
 
-        addr = "0.0.0.0"
-        if result.returncode == 0:
-            if len(result.stdout.strip()):
-                addr = result.stdout.strip()
-                addr = '.'.join(addr.split('.')[:-1] + ['1'])
-        return addr
+        if result.returncode != 0:
+            return []
+        return result.stdout.split()
+
+    @staticmethod
+    def _bmc_accepts_connection(addr):
+        # Tell whether addr accepts a TCP connection on a Redfish port. The
+        # kernel of the BMC accepts as soon as the web server listens, so this
+        # tells who owns the address without waiting for a slow service.
+        for port in BMCAccessor.BMC_PROBE_PORTS:
+            try:
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                    sock.settimeout(BMCAccessor.BMC_PROBE_TIMEOUT)
+                    # Callers in a management VRF would otherwise route the
+                    # probe out of the management port.
+                    try:
+                        sock.setsockopt(socket.SOL_SOCKET,
+                                        socket.SO_BINDTODEVICE,
+                                        BMCAccessor.BMC_INTERFACE.encode())
+                    except (OSError, AttributeError):
+                        pass
+                    sock.connect((addr, port))
+                    return True
+            except socket.timeout:
+                # Nobody owns the address; the next port would time out too.
+                return False
+            except OSError:
+                continue
+        return False
+
+    def _find_connected_ip(self, candidates):
+        # Return the first candidate that accepts a connection, None when no
+        # candidate does.
+        for addr in candidates:
+            if BMCAccessor._bmc_accepts_connection(addr):
+                return addr
+        return None
+
+    def get_ip_addr(self):
+        # Return BMC IP address. get usb0 IP address and replace the last
+        # byte with '1'.
+        # The assumption is that BMC IP address is always X.X.X.1.
+        candidates = []
+        for addr in self._get_usb0_addrs():
+            bmc_addr = '.'.join(addr.split('.')[:-1] + ['1'])
+            if bmc_addr not in candidates:
+                candidates.append(bmc_addr)
+
+        if not candidates:
+            return "0.0.0.0"
+        if len(candidates) == 1:
+            return candidates[0]
+
+        # usb0 carries addresses of more than one subnet, and the BMC may
+        # serve only one of them. Take the first, in the order usb0 lists
+        # them, that accepts a connection. When none does, as while the BMC is
+        # still booting, keep the first: it is what the single address case
+        # returns.
+        return self._find_connected_ip(candidates) or candidates[0]
 
     def __getattr__(self, name):
         fname = f'redfish_api_{name}'
