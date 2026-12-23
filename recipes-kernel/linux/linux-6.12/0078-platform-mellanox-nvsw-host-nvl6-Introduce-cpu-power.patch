@@ -12,6 +12,7 @@ This patch add the following:
  - Changes the default watchdog action to cpu_pwr_cycle
    instead of cpu reset.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Ciju Rajan K <crajank@nvidia.com>
 ---
  drivers/platform/mellanox/nvsw-core.c      |  3 +++

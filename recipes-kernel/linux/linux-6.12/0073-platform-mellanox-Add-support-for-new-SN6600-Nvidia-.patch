@@ -12,13 +12,14 @@ Both equipped with:
 - 2 + 2 redundant 2700W PSUs.
 - System management board based on AMD CPU with secure-boot support.
 
+Upstream-Status: Inappropriate [downstream]
 Reviewed-by: Oleksandr Shamray <oleksandrs@nvidia.com>
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 ---
  drivers/platform/mellanox/nvsw-core.c      |  53 ++
- drivers/platform/mellanox/nvsw-host-spc6.c | 613 ++++++++++++++++++++-
+ drivers/platform/mellanox/nvsw-host-spc6.c | 607 ++++++++++++++++++++-
  drivers/platform/mellanox/nvsw.h           |  22 +
- 3 files changed, 686 insertions(+), 2 deletions(-)
+ 3 files changed, 680 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/platform/mellanox/nvsw-core.c b/drivers/platform/mellanox/nvsw-core.c
 index f3c48adf..faa4a883 100644
@@ -162,7 +163,7 @@ index 0b771964..76e6f1ac 100644
  static int mux_num;
  static enum nvsw_core_hid_type nvsw_host_hid;
  static struct platform_device *nvsw_host_dev;
-@@ -557,6 +559,365 @@ static struct mlxreg_core_platform_data nvsw_host_spc6_regs_io = {
+@@ -557,6 +559,359 @@ static struct mlxreg_core_platform_data nvsw_host_spc6_regs_io = {
  	.counter = ARRAY_SIZE(nvsw_host_spc6_regs_io_data),
  };
  
@@ -506,12 +507,6 @@ index 0b771964..76e6f1ac 100644
 +		.mode = 0644,
 +	},
 +	{
-+		.label = "asic_pg_fail",
-+		.reg = NVSW_REG_GP4_RO_OFFSET,
-+		.mask = GENMASK(7, 0) & ~BIT(7),
-+		.mode = 0444,
-+	},
-+	{
 +		.label = "spi_chnl_select",
 +		.reg = NVSW_REG_SPI_CHNL_SELECT,
 +		.mask = GENMASK(7, 0),
@@ -528,7 +523,7 @@ index 0b771964..76e6f1ac 100644
  /* Platform led data */
  static struct mlxreg_core_data nvsw_host_spc6_lc_led_data[] = {
  	{
-@@ -591,6 +952,121 @@ static struct mlxreg_core_platform_data nvsw_host_spc6_lc_led = {
+@@ -591,6 +946,121 @@ static struct mlxreg_core_platform_data nvsw_host_spc6_lc_led = {
  	.counter = ARRAY_SIZE(nvsw_host_spc6_lc_led_data),
  };
  
@@ -650,7 +645,7 @@ index 0b771964..76e6f1ac 100644
  /* Watchdog platform data */
  static struct mlxreg_core_data nvsw_host_spc6_wd_main_regs[] = {
  	{
-@@ -665,6 +1141,105 @@ static struct mlxreg_core_platform_data nvsw_host_spc6_wd_set[] = {
+@@ -665,6 +1135,105 @@ static struct mlxreg_core_platform_data nvsw_host_spc6_wd_set[] = {
  	},
  };
  
@@ -756,7 +751,7 @@ index 0b771964..76e6f1ac 100644
  /* Mux init/exit callbacks. */
  static int nvsw_host_spc6_mux_topology_init(struct nvsw_core *nvsw_core)
  {
-@@ -708,18 +1283,43 @@ static void nvsw_host_spc6_mux_topology_exit(struct nvsw_core *nvsw_core)
+@@ -708,18 +1277,43 @@ static void nvsw_host_spc6_mux_topology_exit(struct nvsw_core *nvsw_core)
  	}
  }
  
@@ -802,7 +797,7 @@ index 0b771964..76e6f1ac 100644
  	for (i = 0; i < ARRAY_SIZE(nvsw_host_spc6_wd_set); i++)
  		nvsw_wd_data[i] = &nvsw_host_spc6_wd_set[i];
  
-@@ -734,6 +1334,13 @@ static const struct dmi_system_id nvsw_host_dmi_table[] __initconst = {
+@@ -734,6 +1328,13 @@ static const struct dmi_system_id nvsw_host_dmi_table[] __initconst = {
  			DMI_EXACT_MATCH(DMI_PRODUCT_SKU, "HI193"),
  		},
  	},
@@ -816,7 +811,7 @@ index 0b771964..76e6f1ac 100644
  	{
  		.callback = nvsw_host_dmi_spc6_switch_matched,
  		.matches = {
-@@ -817,8 +1424,10 @@ static int nvsw_host_probe(struct platform_device *pdev)
+@@ -817,8 +1418,10 @@ static int nvsw_host_probe(struct platform_device *pdev)
  		nvsw_core->wd_data[i] = nvsw_wd_data[i];
  	nvsw_core->regio_data = nvsw_regs_io_data;
  	nvsw_core->led_data = nvsw_led_data;

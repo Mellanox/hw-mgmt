@@ -698,8 +698,8 @@ function restore_i2c_bus_frequency_default()
 		if [ -f $config_path/default_i2c_freq ]; then
 			i2c_freq=$(< $config_path/default_i2c_freq)
 			/usr/bin/iorw -b "$i2c_freq_reg" -w -l1 -v"$i2c_freq"
-			chipup_test_time=5
 		fi
+		chipup_test_time=5
 		;;
 	VMOD0014)
 			chipup_test_time=5
@@ -848,7 +848,7 @@ set_jtag_gpio()
 			else
 				plat_path=/sys/devices/platform/mlxplat
 			fi
-			if find ${plat_path}/mlxreg-io/hwmon/hwmon*/ | grep -q jtag_enable ; then
+			if find ${plat_path}/mlxreg-io/hwmon/hwmon*/ 2>/dev/null | grep -q jtag_enable ; then
 				ln -sf ${plat_path}/mlxreg-io/hwmon/hwmon*/jtag_enable $jtag_path/jtag_enable
 			fi
 		fi
@@ -2107,7 +2107,7 @@ bf3_common()
 	jtag_pci=`lspci | grep Lattice | grep 9c30 | awk '{print $1}'`
 	check_n_link /sys/bus/pci/devices/0000:"$jtag_pci"/resource0 $config_path/jtag_bridge
 
-	if find /sys/devices/platform/MLNXBF49:00/mlxreg-io/hwmon/hwmon*/ | grep -q jtag_enable ; then
+	if find /sys/devices/platform/MLNXBF49:00/mlxreg-io/hwmon/hwmon*/ 2>/dev/null | grep -q jtag_enable ; then
 		if [ ! -d $jtag_path ]; then
 			mkdir $jtag_path
 		fi
@@ -2950,16 +2950,16 @@ sn66xx_specific()
 
 		# Set according to front (inlet) fan max, 18700
 		echo 18700 > $config_path/fan_max_speed
-		# Set to rear (outlet) fan min, 3650 (according to fan vendor table)
-		echo 3650 > $config_path/fan_min_speed
+		# Set to rear (outlet) fan min, 5100 (according to fan vendor table)
+		echo 5100 > $config_path/fan_min_speed
 
 		# Set FAN front (inlet) speed limits
 		echo 18700 > $config_path/fan_front_max_speed
-		echo 4500 > $config_path/fan_front_min_speed
+		echo 6300 > $config_path/fan_front_min_speed
 
 		# Set FAN rear (outlet) speed limits
 		echo 15100 > $config_path/fan_rear_max_speed
-		echo 3650 > $config_path/fan_rear_min_speed
+		echo 5100 > $config_path/fan_rear_min_speed
 
 		echo 27500 > $config_path/psu_fan_max
 		# Set as 20% of max speed
@@ -2969,13 +2969,13 @@ sn66xx_specific()
 
 		# PSU I2C bus and address
 		psu1_i2c_bus=6
-		psu1_i2c_addr=0x59
+		psu1_i2c_addr=0x58
 		psu2_i2c_bus=6
-		psu2_i2c_addr=0x58
+		psu2_i2c_addr=0x59
 		psu3_i2c_bus=6
-		psu3_i2c_addr=0x5b
+		psu3_i2c_addr=0x5a
 		psu4_i2c_bus=6
-		psu4_i2c_addr=0x5a
+		psu4_i2c_addr=0x5b
 
 		# Add PSU to devtree. It needed for PSU hotplug handler
 		psu_devtree_str=""
@@ -4494,6 +4494,27 @@ do_chip_up_down()
 			exit 0
 		fi
 		chipup_delay=$(< $config_path/chipup_delay)
+		# sxcore add (SDK init) is the only caller that passes the ASIC PCI path.
+		# If the minimal device already exists here it was probed before the SDK
+		# reset (MRSR) and may be latched in FW status RUNNING_RESET, so re-probe
+		# it instead of skipping.
+		if [ -n "$asic_pci_bus" ] && [ -d /sys/bus/i2c/devices/"$asic_i2c_bus"-"$i2c_asic_addr_name" ] && [[ ${minimal_unsupported:-0} -eq 0 ]]; then
+			print_function_call "$0" "do_chip_up_down" \
+				"chipup re-probe asic:$asic_index bus:$asic_i2c_bus addr:$i2c_asic_addr_name"
+			set_i2c_bus_frequency_400KHz
+			echo $i2c_asic_addr > /sys/bus/i2c/devices/i2c-"$asic_i2c_bus"/delete_device
+			delete_rc=$?
+			restore_i2c_bus_frequency_default
+			if [ "$delete_rc" -ne 0 ] || [ -d /sys/bus/i2c/devices/"$asic_i2c_bus"-"$i2c_asic_addr_name" ]; then
+				# The stale client is still there. Fail so the chipup retry loop
+				# drops it with chipdown, instead of reporting success for it.
+				log_err "chipup re-probe: failed to delete minimal device asic:$asic_index bus:$asic_i2c_bus addr:$i2c_asic_addr_name"
+				unlock_service_state_change
+				return 1
+			fi
+			# Device is counted as chipped-up; the re-create below counts it again.
+			change_file_counter "$config_path/asic_chipup_completed" -1
+		fi
 		if [ ! -d /sys/bus/i2c/devices/"$asic_i2c_bus"-"$i2c_asic_addr_name" ] && [[ ${minimal_unsupported:-0} -eq 0 ]]; then
 			sleep "$chipup_delay"
 			set_i2c_bus_frequency_400KHz
@@ -4563,6 +4584,16 @@ _hw_management_install_i2c_trace_exit_trap()
 }
 
 
+create_simx_mock_tree()
+{
+	tar -xzf "/etc/hw-management-virtual/hwmgmt_${sku}.tgz" -C /var/run/ || return
+	if [ "$sku" = "HI183" ]; then
+		process_simx_links || return
+	fi
+	log_info "Created mock hw management tree, exiting."
+	return 0
+}
+
 __usage="
 Usage: $(basename "$0") [Options]
 
@@ -4607,15 +4638,16 @@ case $ACTION in
 		if check_simx && [ "$sku" == "HI180" -o "$sku" == "HI181" -o "$sku" == "HI183" -o "$sku" == "HI187" -o \
 						   "$sku" == "HI193" -o "$sku" == "HI194" -o "$sku" == "HI199" -o "$sku" == "HI200" -o \
 						   "$sku" == "HI201" ]; then
-			tar -xzf /etc/hw-management-virtual/hwmgmt_$sku.tgz -C /var/run/
-			log_info "Created mock hw management tree, exiting."
-			exit 0
+			create_simx_mock_tree
+			exit $?
 		fi
 		_hw_management_install_i2c_trace_exit_trap
 		do_start
 		# In SPC1/SPC2 switches that uses minimal driver, re-storing the state
-		# of asic chipup for the restart scenario.
-		check_asic_chipup_status && do_chip_up_down 1 1
+		# of asic chipup for the restart scenario. Restore only if the SDK is
+		# still up or on autochipup OSes; otherwise leave chipup to the sxcore
+		# add event (SDK init).
+		check_asic_chipup_status && check_asic_chipup_restore_allowed && do_chip_up_down 1 1
 	;;
 	stop)
 		if [ -d /var/run/hw-management ]; then
@@ -4732,9 +4764,8 @@ case $ACTION in
 		if check_simx && [ "$sku" == "HI180" -o "$sku" == "HI181" -o "$sku" == "HI183" -o "$sku" == "HI187" -o \
 						   "$sku" == "HI193" -o "$sku" == "HI194" -o "$sku" == "HI199" -o "$sku" == "HI200" -o \
 						   "$sku" == "HI201" ]; then
-			tar -xzf /etc/hw-management-virtual/hwmgmt_$sku.tgz -C /var/run/
-			log_info "Created mock hw management tree, exiting."
-			exit 0
+			create_simx_mock_tree
+			exit $?
 		fi
 		_hw_management_install_i2c_trace_exit_trap
 		do_start
@@ -4743,8 +4774,10 @@ case $ACTION in
 			set_spc1_port_cpld
 		fi
 		# In SPC1/SPC2 switches that uses minimal driver, re-storing the state
-		# of asic chipup for the restart scenario.
-		check_asic_chipup_status && do_chip_up_down 1 1
+		# of asic chipup for the restart scenario. Restore only if the SDK is
+		# still up or on autochipup OSes; otherwise leave chipup to the sxcore
+		# add event (SDK init).
+		check_asic_chipup_status && check_asic_chipup_restore_allowed && do_chip_up_down 1 1
 	;;
 	reset-cause)
 		for f in $system_path/reset_*;

@@ -681,6 +681,7 @@ Kernel-6.1
 |0062-pinctrl-mlxbf3-Add-pinctrl-driver-support.patch             | d11f932808dc       | Feature upstream;skip[sonic,cumulus]     |            | BF3                                            |
 |0063-pinctrl-mlxbf3-set-varaiable-mlxbf3_pmx_funcs-storag.patch  | 743d3336029f       | Feature upstream;skip[sonic,cumulus]     |            | BF3                                            |
 |0064-pinctrl-mlxbf3-Remove-gpio_disable_free.patch               | 69657e60b8a7       | Feature upstream;skip[sonic,cumulus]     |            | BF3                                            |
+|0064-8-amd-xgbe-force-LEDs-off-on-admin-down-for-external-M.patch|                    | Downstream accepted                      |            | AMD XGBE: LEDs off on admin-down (ext. Marvell)|
 |0065-gpio-mlxbf3-Add-gpio-driver-support.patch                   | cd33f216d241       | Feature upstream;skip[sonic,cumulus]     |            | BF3                                            |
 |0066-gpio-mlxbf3-Support-add_pin_ranges.patch                    | 38a700efc510       | Feature upstream;skip[sonic,cumulus]     |            | BF3                                            |
 |0067-gpio-mlxbf3-Fix-error-message.patch                         |                    | Downstream;skip[sonic,cumulus]           |            | BF3                                            |
@@ -759,6 +760,8 @@ Kernel-6.1
 |8013-hwmon-pmbus-mp2975-Clear-interrupts-at-probe.patch          |                    | Downstream accepted                      |            |                                                |
 |8014-mlxsw-i2c-Downstream-Increase-I2C-timeout-for-HW-sem.patch  |                    | Downstream accepted                      |            | Increase I2C timeout 5000->10000 (#4954530)    |
 |8015-hwmon-pmbus-mp2975-Get-vout-fault-limits-dynamically.patch  | 996938a5b5e7       | Bugfix accepted                          |            | Fix false vout over-voltage report (SN5600)    |
+|8016-x86-apic-Downstream-Dump-local-APIC-state-on-lockup.patch   |                    | Downstream accepted                      |            | LAPIC state dump on IRQ lockup, opt-in         |
+|8017-x86-apic-Downstream-Dump-AMD-debug-MSRs-on-lockup.patch     |                    | Downstream;skip[ALL];take[cumulus,opt]   |            | AMD debug ucode MSRs in LAPIC dump, opt-in     |
 |9000-e1000e-OPT-skip-NVM-checksum.patch                          |                    | Downstream;skip[ALL];take[opt]           |            |                                                |
 |9001-iio-pressure-icp20100-OPT-add-driver-for-InvenSense-.patch  |                    | Downstream;skip[ALL];take[opt]           |            |                                                |
 |9002-regmap-debugfs-FT-Enable-writing-to-the-regmap-debug.patch  |                    | Downstream;skip[ALL];take[opt]           |            | BF3 (FT purpose)                               |
@@ -772,7 +775,6 @@ Kernel-6.1
 |9011-amd-xgbe-support-accessing-MII-management-bus-from.patch    |                    | Downstream;skip[ALL];take[opt]           |            | AMD XGBE MII PHY access from user space        |
 |9012-i2c-mlxcpld-eSPI-LPC-bridge-WA-for-long-LPC-transact.patch  |                    | Downstream accepted                      |            | Fix for eSPI - LPC bridge problem              |
 |9013-platform-mellanox-mlx-platform-Introduce-cpu-power-c.patch  |                    | Downstream;skip[sonic,cumulus]           |            | CPU reboot with pwr_cycle for gb/xdr systems   |
-|9014-platform-mellanox-mlx-platform-Change-the-WD-default.patch  |                    | Downstream;skip[sonic,cumulus]           |            | Q3450 P4262 P4300-A00                          |
 -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 Kernel-6.12
@@ -856,6 +858,7 @@ Kernel-6.12
 |0064-5-amd-xgbe-fix-sleep-while-atomic-on-suspend-resume.patch   | d6bdc685e19fa      | Feature upstream                         | 6.12.77    | backport upstream patch                        |
 |0064-6-amd-xgbe-fix-link-status-handling-in-xgbe_rx_adaptat.patch| 9285fe46130ca      | Feature upstream                         | 6.12.78    | backport upstream patch                        |
 |0064-7-amd-xgbe-prevent-CRC-errors-during-RX-adaptation-wit.patch| 4f9c20113f87d      | Feature upstream                         | 6.12.78    | backport upstream patch                        |
+|0064-8-amd-xgbe-force-LEDs-off-on-admin-down-for-external-M.patch|                    | Downstream accepted                      |            | AMD XGBE: LEDs off on admin-down (ext. Marvell)|
 |0069-nvme-pci-try-function-level-reset-on-init-failure.patch     | 5b2c214a9594       | Bugfix upstream                          | 6.12.43    | NVME SSD fallback recovery                     |
 |0070-nvme-pci-try-flr-on-controller-disable-failure.patch        |                    | Downstream accepted                      |            | NVME SSD FLR additional flow                   |
 |0072-iio-adc-max1363-Add-ability-to-set-scale-of-the-ADC.patch   |                    | Downstream accepted                      |            | MAX1363 Vdd reference for leakage A2D          |
@@ -886,6 +889,8 @@ Kernel-6.12
 |8013-hwmon-pmbus-mp2975-Clear-interrupts-at-probe.patch          |                    | Downstream accepted                      |            |                                                |
 |8014-mlxsw-i2c-Downstream-Increase-I2C-timeout-for-HW-sem.patch  |                    | Downstream accepted                      |            | Increase I2C timeout 5000->10000 (#4954530)    |
 |8015-hwmon-pmbus-mp2975-Get-vout-fault-limits-dynamically.patch  | 996938a5b5e7       | Bugfix accepted                          |            | Fix false vout over-voltage report (SN5600)    |
+|8016-x86-apic-Downstream-Dump-local-APIC-state-on-lockup.patch   |                    | Downstream accepted                      |            | LAPIC state dump on IRQ lockup, opt-in         |
+|8017-x86-apic-Downstream-Dump-AMD-debug-MSRs-on-lockup.patch     |                    | Downstream;skip[ALL];take[cumulus,opt]   |            | AMD debug ucode MSRs in LAPIC dump, opt-in     |
 |9001-platform-mellanox-Downstream-Add-dedicated-match-for.patch  |                    | Rejected                                 |            | Add dedicated match for QMB8700                |
 |9002-e1000e-OPT-skip-NVM-checksum.patch                          |                    | Downstream;skip[ALL];take[opt]           |            |                                                |
 |9003-iio-pressure-icp20100-OPT-add-driver-for-InvenSense-.patch  |                    | Downstream;skip[ALL];take[opt]           |            |                                                |
@@ -899,7 +904,6 @@ Kernel-6.12
 |9011-i2c-mlxcpld-eSPI-LPC-bridge-WA-for-long-LPC-transact.patch  |                    | Downstream accepted                      |            | Fix for eSPI - LPC bridge problem              |
 |9012-platform-mellanox-Downstream-Add-support-for-Q3401-R.patch  |                    | Downstream;skip[sonic,cumulus]           |            | Q3401          |
 |9013-platform-mellanox-mlx-platform-Introduce-cpu-power-c.patch  |                    | Downstream;skip[sonic,cumulus]           |            | CPU reboot with pwr_cycle for gb/xdr systems   |
-|9014-platform-mellanox-mlx-platform-Change-the-WD-default.patch  |                    | Downstream;skip[sonic,cumulus]           |            | Q3450 P4262 P4300-A00                          |
 -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 Legend:

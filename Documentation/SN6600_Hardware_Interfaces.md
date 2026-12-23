@@ -88,11 +88,11 @@ domain, and **no** leakage monitoring.
 | `config/system_flow_capability` | Chassis airflow direction | `C2P` |
 | `config/fan_drwr_num` | Fan drawer count (runtime) | **0** at init; updated by `hw-management-thermal-events.sh` when mlxreg fan hwmon appears |
 | `config/fan_max_speed` | Global fan max RPM reference | 18700 |
-| `config/fan_min_speed` | Global fan min RPM reference | 3650 |
+| `config/fan_min_speed` | Global fan min RPM reference | 5100 |
 | `config/fan_front_max_speed` | Front (inlet) fan max RPM | 18700 |
-| `config/fan_front_min_speed` | Front (inlet) fan min RPM | 4500 |
+| `config/fan_front_min_speed` | Front (inlet) fan min RPM | 6300 |
 | `config/fan_rear_max_speed` | Rear (outlet) fan max RPM | 15100 |
-| `config/fan_rear_min_speed` | Rear (outlet) fan min RPM | 3650 |
+| `config/fan_rear_min_speed` | Rear (outlet) fan min RPM | 5100 |
 | `config/psu_fan_max` | PSU internal fan max RPM | 27500 |
 | `config/psu_fan_min` | PSU internal fan min RPM (20% of max) | 5500 |
 | `config/tc_config.json` | Thermal control policy | Copied from `tc_config_sn6600.json` at init (see [Thermal Control](#thermal-control)) |
@@ -107,10 +107,14 @@ Written by `set_config_data()` from `sn66xx_specific()` HI186 branch:
 
 | Node | I2C bus | Address (hex) | Devtree chip |
 |------|---------|---------------|--------------|
-| `config/psu1_i2c_bus` / `config/psu1_i2c_addr` | 4 | 0x59 | `dps460` → `psu1` |
-| `config/psu2_i2c_bus` / `config/psu2_i2c_addr` | 4 | 0x58 | `dps460` → `psu2` |
-| `config/psu3_i2c_bus` / `config/psu3_i2c_addr` | 4 | 0x5b | `dps460` → `psu3` |
-| `config/psu4_i2c_bus` / `config/psu4_i2c_addr` | 4 | 0x5a | `dps460` → `psu4` |
+| `config/psu1_i2c_bus` / `config/psu1_i2c_addr` | 6 | 0x58 | `dps460` → `psu1` |
+| `config/psu2_i2c_bus` / `config/psu2_i2c_addr` | 6 | 0x59 | `dps460` → `psu2` |
+| `config/psu3_i2c_bus` / `config/psu3_i2c_addr` | 6 | 0x5a | `dps460` → `psu3` |
+| `config/psu4_i2c_bus` / `config/psu4_i2c_addr` | 6 | 0x5b | `dps460` → `psu4` |
+
+Addresses follow the PSU board A1/A0 straps (PSU1 = 0x58 .. PSU4 = 0x5b), and
+the PSU index matches the CPLD bit order in the PS present, AC OK and DC OK
+registers (bit 0 = PSU1).
 
 PSU devtree entries are appended at runtime if not already present in the SMBIOS
 devtree file.
@@ -196,14 +200,14 @@ currents.
 
 ## PSU Power Supplies
 
-Four hot-plug **DPS460** PSUs on I2C bus **4** (see [PSU I2C Configuration](#psu-i2c-configuration)).
+Four hot-plug **DPS460** PSUs on I2C bus **6** (see [PSU I2C Configuration](#psu-i2c-configuration)).
 There is **no** separate power-board (`pwr_brd_num`) or PDB converter monitoring
 on HI186.
 
 ### PSU environment and thermal nodes
 
 Created by `hw-management-chassis-events.sh` from `dps460` hwmon attributes
-using labels in `sn66xxld_sensors.conf`:
+using labels in `sn66xx_sensors.conf`:
 
 | Node pattern | Description | Unit |
 |--------------|-------------|------|
@@ -218,8 +222,8 @@ using labels in `sn66xxld_sensors.conf`:
 | `thermal/psu<N>_status` | PSU module presence | 0/1 |
 | `thermal/psu<N>_pwr_status` | AC PWR cable presence (from mlxreg-io `pwr<N>`) | 0/1 |
 
-**PSU labels (sensors.conf):** PSU-1(L) .. PSU-4(R) on addresses **0x59**,
-**0x58**, **0x5b**, **0x5a** (logical numbering; runtime `config/psuX_i2c_addr`
+**PSU labels (sensors.conf):** PSU-1(L) .. PSU-4(R) on addresses **0x58**,
+**0x59**, **0x5a**, **0x5b** (logical numbering; runtime `config/psuX_i2c_addr`
 values come from platform init).
 
 ### PSU EEPROM
@@ -229,8 +233,8 @@ values come from platform init).
 | `eeprom/psu1_info` .. `eeprom/psu4_info` | PSU FRU EEPROM |
 | `eeprom/psu1_data` .. `eeprom/psu4_data` | Parsed PSU FRU data |
 
-PSU EEPROMs are on I2C bus **4** (`i2c_bus_def_off_eeprom_psu` in
-`hw-management-chassis-events.sh`).
+PSU EEPROMs are on I2C bus **6** at **0x50** .. **0x53** (PSU PMBus address
+minus 8), attached by `hw-management-thermal-events.sh` on PSU hwmon add.
 
 ---
 
@@ -359,7 +363,6 @@ HI186 uses `nvsw_host_spc6_hid186_regs_io`):
 |------|-------------|--------|
 | `system/asic_health` | ASIC health | RO |
 | `system/asic_reset` | ASIC reset | RW |
-| `system/asic_pg_fail` | ASIC power-good fail | RO |
 | `system/pwr_cycle` / `pwr_down` | Power control | WO |
 | `system/aux_pwr_cycle` | Aux power cycle | WO |
 | `system/graceful_pwr_off` | Graceful power off | RW |
@@ -372,7 +375,7 @@ HI186 uses `nvsw_host_spc6_hid186_regs_io`):
 | `system/jtag_enable` | JTAG enable | RW |
 | `system/pwr_converter_prog_en` | Power converter program enable | RW |
 
-**Not present on HI186:** `system/leakage*`, PDB-specific controls.
+**Not present on HI186:** `system/asic_pg_fail`, `system/leakage*`, PDB-specific controls.
 
 ---
 
@@ -507,8 +510,8 @@ HI186 enables thermal control (unlike SN6600_LD which uses
 | Airflow profile | `C2P` |
 | Fan drawers in sensor list | `drwr1`..`drwr5` |
 | PSUs in sensor list | `psu1`..`psu4` |
-| Front fan RPM range | 4500 – 18700 |
-| Rear fan RPM range | 3650 – 15100 |
+| Front fan RPM range | 6300 – 18700 |
+| Rear fan RPM range | 5100 – 15100 |
 | PWM floor | 30% |
 
 Thermal daemon maps fan tachometers to logical drawers (`drwr<N>`) for fan
@@ -522,7 +525,7 @@ error detection and PWM tuning.
 |------|--------|
 | Switch-board VR `voltmon1`..`20`, MP29816 / xdpe1a2g7b | `sn66xxld_swb_alternatives`, `sn66xxld_port_alternatives` |
 | Platform / COMEX / SODIMM / VPD | `sn66xxld_platform_alternatives` |
-| PSU `dps460` on bus 4 | Runtime append in `sn66xx_specific()` HI186; static entries in `sn66xxld_pwr_alternatives` |
+| PSU `dps460` on bus 6 (0x58 .. 0x5b) | Runtime append in `sn66xx_specific()` HI186 (no SMBIOS BOM entries) |
 | Fan ambient | `fan_type0_alternatives` (HI186 devtree branch) |
 | Fan drawer / tacho CPLD | Kernel `nvsw_host_spc6_hid186_fan_data[]` |
 | Hot-plug presence (fan, psu, pwr) | Kernel `nvsw_host_spc6_hid186_regs_io_data[]` |
