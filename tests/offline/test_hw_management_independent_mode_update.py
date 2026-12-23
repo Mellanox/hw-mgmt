@@ -40,6 +40,7 @@ import argparse
 import random
 import shutil
 import tempfile
+import threading
 import pytest
 import os
 import sys
@@ -507,6 +508,64 @@ class TestModuleThermalData:
             result = test_module.thermal_data_set_module(0, i, temp, 80000, 95000)
             assert result is True, f"Expected True for module {i}"
         print(f"{ICON_PASS} All 10 modules configured successfully")
+
+
+    def test_thermal_data_set_module_atomic_update(self, mock_hw_mgmt_base, setup_asic_count, setup_module_count):
+        """Test that a module file is never empty while it is being updated"""
+        print(f"\n{ICON_RUN} Testing thermal_data_set_module atomic update")
+        setup_asic_count(2)
+        setup_module_count(32)
+
+        thermal_dir = mock_hw_mgmt_base / "thermal"
+        input_file = thermal_dir / "module1_temp_input"
+        assert test_module.thermal_data_set_module(0, 1, 55000, 80000, 95000, 0) is True
+
+        stop = threading.Event()
+        bad_reads = []
+        reader_errors = []
+        read_count = [0]
+
+        def reader():
+            try:
+                while not stop.is_set():
+                    if input_file.read_text() == "":
+                        bad_reads.append("empty")
+                    read_count[0] += 1
+            except Exception as e:  # pylint: disable=broad-except
+                reader_errors.append(e)
+
+        thread = threading.Thread(target=reader)
+        thread.start()
+        try:
+            for i in range(2000):
+                assert test_module.thermal_data_set_module(0, 1, 40000 + i, 80000, 95000, 0) is True
+        finally:
+            stop.set()
+            thread.join()
+
+        assert not reader_errors, f"Reader failed: {reader_errors[0]!r}"
+        assert read_count[0] > 0, "Reader never completed a read"
+        assert not bad_reads, f"Reader observed {len(bad_reads)} empty reads"
+        assert input_file.read_text() == "41999\n"
+        assert oct(input_file.stat().st_mode & 0o777) == "0o644"
+        leftovers = [p.name for p in thermal_dir.iterdir() if p.name.startswith(".tmp_")]
+        assert not leftovers, f"Temporary files left behind: {leftovers}"
+        print(f"{ICON_PASS} No empty reads, mode 0644, no temp files left")
+
+    def test_write_file_data_failure_cleans_temp(self, mock_hw_mgmt_base):
+        """Test that a failed write returns False and leaves no temp file"""
+        print(f"\n{ICON_RUN} Testing write_file_data failure cleanup")
+        thermal_dir = mock_hw_mgmt_base / "thermal"
+        # Destination is a non-empty directory, so os.replace() must fail
+        (thermal_dir / "bad_dir").mkdir()
+        (thermal_dir / "bad_dir" / "x").write_text("x")
+
+        with redirect_stdout(StringIO()):
+            result = test_module.write_file_data({"bad_dir": 1})
+        assert result is False, "Expected False when the file cannot be replaced"
+        leftovers = [p.name for p in thermal_dir.iterdir() if p.name.startswith(".tmp_")]
+        assert not leftovers, f"Temporary files left behind: {leftovers}"
+        print(f"{ICON_PASS} Failure handled, no temp file left")
 
 
 class TestVendorData:
