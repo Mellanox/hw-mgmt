@@ -17,6 +17,7 @@ The RX reassembly error reporting does not touch a fragment after
 mctp_frag_queue() took ownership of it, and holds a reference on the
 reassembly head while the key lock is dropped.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 ---
  drivers/net/mctp/Kconfig                      |   34 +

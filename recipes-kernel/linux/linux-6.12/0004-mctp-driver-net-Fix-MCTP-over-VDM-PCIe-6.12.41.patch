@@ -15,6 +15,7 @@ Fix two issues in the MCTP over VDM/PCIe transport
   IS_ENABLED() so the declarations are visible in both built-in and
   module configurations.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 ---
  drivers/net/mctp/mctp-pcie-vdm.c | 3 +++
