@@ -1,4 +1,47 @@
 ================================================================================
+- V.7.0070.2935
+- Wed, 23 Dec 2026
+--------------------------------------------------------------------------------
+
+- New features
+    - 
+
+- Bug fixes
+    - #N/A, hw-mgmt: patches: Fix 6.12.41 patch headers for the SONiC pre-flight check (#3393), 8c004f9
+    - #5535128, hw-mgmt: scripts: Use atomic writes in independent mode thermal update (#3392), 9fa1217
+    - #N/A, hw-mgmt: virtual: Remove the HI203 mock (#3383), fb10ba5
+    - #5517058, Allow 6.12.94 bmc backward compatability with 6.12.41 (#3387), 73f94f9
+    - #5211389, hw-mgmt: patches: 6.1-6.12: Add AMD debug MSRs to local APIC lockup dump, f87a2ca
+    - #5211389, Apic dump 3000 br (#3358), b4a86c9
+    - #5518508, hw-mgmt: patches: Keep the reset watchdog action on XDR systems, 03df0f8
+    - #5316190, hw-mgmt: bmc: Fix third round of DPC review findings, f35481e
+    - #5316190, hw-mgmt: bmc: Create DPC test input files at run time, 6fb6248
+    - #5316190, hw-mgmt: bmc: Make DPC safety test work without jq, c816b05
+    - #5316190, hw-mgmt: bmc: Fix second round of DPC review findings, 6d75bcc
+    - #5316190, hw-mgmt: bmc: Fix DPC flashing tool safety issues, 09db67a
+    - #5316190, hw-mgmt: bmc: Add DPC flashing tool tests and docs, cbc5552
+    - #5316190, hw-mgmt: bmc: Adapt DPC flashing tool for SONiC BMC, a5aa8be
+    - #5316190, hw-mgmt: bmc: Import DPC flashing tool from OpenBMC, 5580385
+    - #5517303, hw-mgmt: scripts: Suppress find broken pipe error on JTAG enable check, 110dcbc
+    - #N/A, hw-mgmt: virtual: Remove the HI203 mock, 9070785
+    - #5459733, hw-mgmt: devtree: Remove CPU-inaccessible EEPROMs on N51XX_LD, e4a67c3
+    - #5493322, hw-mgmt: virtual: Remove LED delay attributes from the HI194 mock, 25a7a27
+    - #5375649, hw-mgmt: patches: Remove asic_pg_fail from the SPC6 platform driver, 325e316
+
+- Kernel Patches for New Features:
+    - 
+
+- For detailed patch list: Please view: https://github.com/Mellanox/hw-mgmt/blob/V.7.0070.2935/recipes-kernel/linux/Patch_Status_Table.txt
+
+- Known issues and limitations:
+    - Systems like sn2700 which contain delta 460 PSU may have "Error getting sensor data: dps460/#25: Can't read"
+      which is a temporary inaccessibility of certain alarm attributes read from the PSU.
+    - Systems may show a message of WARNING kernel: … supply vcc not found, using dummy regulator"
+    - Systems SN2010, SN2100, SN2410, SN2700 and SN2740 (and their "-B" variants) require the following flag in kernel cmdline:
+      "acpi_enforce_resources=lax acpi=noirq".
+
+
+================================================================================
 - V.7.0070.2934
 - Wed, 16 Dec 2026
 --------------------------------------------------------------------------------
