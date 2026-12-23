@@ -35,7 +35,7 @@ check_bmc_is_supported() { return "${STUB_BMC_SUPPORTED:-0}"; }
 check_host_os_is_redfish_disabled() { return "${STUB_REDFISH_DISABLED:-1}"; }
 """
 
-# Reports the address written to $STUB_ADDR_FILE, and behaves like the real one
+# Reports the addresses written to $STUB_ADDR_FILE, one per line, and behaves like the real one
 # for an absent interface: nothing on stdout, a message on stderr, nonzero.
 _IP_STUB = """#!/bin/bash
 iface=${!#}
@@ -43,25 +43,39 @@ if [ ! -e "${STUB_NET_DIR}/${iface}" ]; then
 	echo "Device \\"${iface}\\" does not exist." >&2
 	exit 1
 fi
-addr=$(cat "${STUB_ADDR_FILE}" 2>/dev/null)
-[ -n "${addr}" ] || exit 0
-echo "2: ${iface}    inet ${addr}/24 brd 10.0.1.255 scope global ${iface}"
+while read -r addr || [ -n "${addr}" ]; do
+	[ -n "${addr}" ] && echo "2: ${iface}    inet ${addr}/24 brd 10.0.1.255 scope global ${iface}"
+done < "${STUB_ADDR_FILE}"
+exit 0
 """
 
 # Answers the Redfish probe with the HTTP code written to $STUB_REDFISH_FILE,
-# where 000 stands for a BMC that does not answer, and records every URL.
+# where 000 stands for a BMC that does not answer, and records every URL. A
+# host in $STUB_DOWN_HOSTS refuses the connection, one in $STUB_UNREADY_HOSTS
+# answers 503, and one in $STUB_TIMEOUT_HOSTS is an address nobody owns: the
+# connection times out.
 _CURL_STUB = """#!/bin/bash
 echo "${!#}" >> "${STUB_PROBES}"
 code=$(cat "${STUB_REDFISH_FILE}")
+for down in ${STUB_DOWN_HOSTS}; do
+	case "${!#}" in *"://${down}/"*) code=000 ;; esac
+done
+for unready in ${STUB_UNREADY_HOSTS}; do
+	case "${!#}" in *"://${unready}/"*) code=503 ;; esac
+done
+for gone in ${STUB_TIMEOUT_HOSTS}; do
+	case "${!#}" in *"://${gone}/"*) printf '000 0.000000'; exit 28 ;; esac
+done
 printf '%s' "${code}"
 [ "${code}" != "000" ] || exit 7
 """
 
-# Counts the login attempts, with what Redfish was answering at the time, and
-# fails as told. The client lives in /usr/bin, so an interpreter started from
+# Counts the login attempts, with what Redfish was answering at the time and
+# the address the login was given, and fails as told. The client lives in /usr/bin, so an interpreter started from
 # anywhere else needs it on the search path.
 _PYTHON_STUB = """#!/bin/bash
 echo "attempt redfish=$(cat "${STUB_REDFISH_FILE}")" >> "${STUB_ATTEMPTS}"
+echo "${!#}" >> "${STUB_LOGIN_ADDRESSES}"
 [ "${PYTHONPATH}" = "/usr/bin" ] || { echo "PYTHONPATH=${PYTHONPATH}" >&2; exit 2; }
 exit "${STUB_LOGIN_RC:-0}"
 """
@@ -105,6 +119,7 @@ def _login_env(tmp_path, address="", interface_exists=False, redfish="200"):
         "STUB_NET_DIR": str(net),
         "STUB_ADDR_FILE": str(tmp_path / "addr"),
         "STUB_ATTEMPTS": str(tmp_path / "attempts"),
+        "STUB_LOGIN_ADDRESSES": str(tmp_path / "login_addresses"),
         "STUB_REDFISH_FILE": str(tmp_path / "redfish"),
         "STUB_PROBES": str(tmp_path / "probes"),
     }
@@ -172,6 +187,83 @@ def test_configured_usb0_logs_in_once(tmp_path):
     # The address line keeps the name the flow had in hw-management.sh, so the
     # existing greps of the trace log still find it.
     assert "BMC IP address: 10.0.1.2" in r.stdout
+
+
+@pytest.mark.parametrize("down,expected", [
+    ("", "169.254.100.1"),
+    ("169.254.100.1", "169.254.0.1"),
+])
+def test_two_usb0_subnets_log_in_to_the_bmc_that_answers(tmp_path, down, expected):
+    """usb0 can carry two subnets, and the BMC may serve only one of them."""
+    addresses = "169.254.100.2\n169.254.0.2"
+    login, env = _login_env(tmp_path, address=addresses, interface_exists=True)
+    r, attempts = _run_login(login, env, extra={"STUB_DOWN_HOSTS": down})
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert attempts == 1
+    assert f"Redfish service at {expected} answered" in r.stdout
+    probes = Path(env["STUB_PROBES"]).read_text()
+    assert all(host in ("169.254.100.1", "169.254.0.1")
+               for host in re.findall(r"://([^/]+)/", probes))
+    # The login goes to the address that answered, not to one the client picks.
+    assert Path(env["STUB_LOGIN_ADDRESSES"]).read_text().split() == [expected]
+
+
+def test_bmc_that_is_up_but_not_ready_does_not_take_the_login(tmp_path):
+    """A candidate that accepts the connection without serving Redfish is what
+    the client would pick on its own."""
+    login, env = _login_env(tmp_path, address="169.254.100.2\n169.254.0.2",
+                            interface_exists=True)
+    r, attempts = _run_login(login, env, extra={"STUB_UNREADY_HOSTS": "169.254.100.1",
+                                                "STUB_LOGIN_RC": "1"})
+
+    assert r.returncode == 1
+    assert attempts == 3
+    assert Path(env["STUB_LOGIN_ADDRESSES"]).read_text().split() == ["169.254.0.1"] * 3
+
+
+def test_login_uses_the_address_it_is_given():
+    script = LOGIN_SH.read_text()
+    login = script[script.index("\nbmc_login()"):]
+    login = login[:login.index("\n}\n")]
+
+    assert "BMCAccessor(ip_addr=sys.argv[1]).login()" in login
+    assert login.rstrip().endswith('" "${BMC_ADDRESS}"')
+
+
+def test_usb0_addresses_of_one_subnet_are_one_candidate(tmp_path):
+    login, env = _login_env(tmp_path, address="169.254.100.2\n169.254.100.3",
+                            interface_exists=True, redfish="000")
+    r, _ = _run_login(login, env)
+
+    assert r.returncode == 1
+    assert "Redfish service at 169.254.100.1 did not answer" in r.stdout
+
+
+def test_candidate_nobody_owns_is_not_probed_on_https(tmp_path):
+    """An address no BMC owns times out on connect; HTTPS would time out too."""
+    addresses = "169.254.100.2\n169.254.0.2"
+    login, env = _login_env(tmp_path, address=addresses, interface_exists=True)
+    r, attempts = _run_login(login, env, extra={"STUB_TIMEOUT_HOSTS": "169.254.100.1"})
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert attempts == 1
+    assert "Redfish service at 169.254.0.1 answered" in r.stdout
+    probes = Path(env["STUB_PROBES"]).read_text().split()
+    assert probes == ["http://169.254.100.1/redfish/v1", "http://169.254.0.1/redfish/v1"]
+    assert Path(env["STUB_LOGIN_ADDRESSES"]).read_text().split() == ["169.254.0.1"]
+
+
+def test_connect_timeout_matches_the_client_probe():
+    """A candidate nobody owns costs the script what it costs the client; a slow
+    web server is still covered by the longer per-request budget."""
+    script = LOGIN_SH.read_text()
+    tree = ast.parse((BIN / "hw_management_redfish_client.py").read_text())
+    connect = _setting(script, "REDFISH_CONNECT_TIMEOUT")
+
+    assert connect == _client_constant(tree, "BMCAccessor", "BMC_PROBE_TIMEOUT")
+    assert connect < _setting(script, "REDFISH_PROBE_TIMEOUT")
+    assert '--connect-timeout "${REDFISH_CONNECT_TIMEOUT}"' in script
 
 
 def test_login_is_retried_before_giving_up(tmp_path):
@@ -419,6 +511,8 @@ def _setting(text, name):
 # timeout, and runs up to 100 times for a legacy password, and the PATCH that
 # sets the password of the NOS account has no max-time.
 TPM_GENERATION_ALLOWANCE = 10
+# Subnets usb0 is expected to carry at most.
+USB0_SUBNETS = 2
 INTERPRETER_ALLOWANCE = 2
 
 
@@ -463,11 +557,15 @@ def _login_attempt_budget():
     patches = _calls(flow, "reset_user_password")
     derivations = _calls(flow, "get_login_password") + _calls(constructor, "get_login_password")
     derivation = _client_constant(tree, "BMCAccessor", "FLOCK_TIMEOUT_SEC") + TPM_GENERATION_ALLOWANCE
+    # The constructor picks the BMC among the candidates of usb0.
+    assert _calls(constructor, "get_ip_addr") == 1
+    selection = (USB0_SUBNETS * len(_client_constant(tree, "BMCAccessor", "BMC_PROBE_PORTS")) *
+                 _client_constant(tree, "BMCAccessor", "BMC_PROBE_TIMEOUT"))
 
     # A-B-C-C1, the admin login of D and the login as the account D created.
     assert logins >= 6 and posts >= 1 and patches >= 1 and derivations >= 2
     return (logins * request + posts * post + patches * request +
-            derivations * derivation + INTERPRETER_ALLOWANCE)
+            derivations * derivation + selection + INTERPRETER_ALLOWANCE)
 
 
 def test_waiting_for_the_bmc_does_not_hold_up_boot():
@@ -480,12 +578,12 @@ def test_waiting_for_the_bmc_does_not_hold_up_boot():
     assert "Type=simple" in unit
     assert "TimeoutStartSec=" not in unit
     # The limit has to cover both waits, the overshoot of the last Redfish
-    # probe on both schemes and the login retries, each of which may run the
-    # whole flow of the client.
+    # probe on both schemes of every usb0 subnet and the login retries, each of
+    # which may run the whole flow of the client.
     budget = (
         _setting(script, "ADDRESS_TIMEOUT") + _setting(script, "ADDRESS_POLL") +
         _setting(script, "REDFISH_TIMEOUT") + _setting(script, "REDFISH_POLL") +
-        2 * _setting(script, "REDFISH_PROBE_TIMEOUT") +
+        USB0_SUBNETS * 2 * _setting(script, "REDFISH_PROBE_TIMEOUT") +
         _setting(script, "LOGIN_RETRIES") * _login_attempt_budget() +
         (_setting(script, "LOGIN_RETRIES") - 1) * _setting(script, "LOGIN_DELAY")
     )

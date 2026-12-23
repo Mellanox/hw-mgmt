@@ -16,6 +16,7 @@ import shutil
 import re
 import json
 import base64
+import socket
 from pathlib import Path
 from unittest.mock import patch, MagicMock, call, mock_open, Mock
 from io import StringIO
@@ -649,6 +650,84 @@ class TestBMCAccessorGetIPAddr:
             accessor = BMCAccessor()
             ip = accessor.get_ip_addr()
             assert ip == '192.168.1.1'  # Last byte replaced with '1'
+
+    @staticmethod
+    def _get_ip(usb0_stdout, answering=()):
+        """get_ip_addr() for a usb0 listing; returns the address and the probes"""
+        # Other suites replace the module in sys.modules, so patch the globals
+        # BMCAccessor really uses.
+        mock_subprocess = MagicMock()
+        mock_subprocess.run.return_value = MagicMock(
+            returncode=0, stdout=usb0_stdout, stderr='')
+
+        with patch.dict(BMCAccessor.get_ip_addr.__globals__, subprocess=mock_subprocess), \
+                patch.object(BMCAccessor, 'get_login_password', return_value='****'), \
+                patch.object(BMCAccessor, '_bmc_accepts_connection',
+                             side_effect=lambda addr: addr in answering) as probe:
+            accessor = BMCAccessor()
+            probe.reset_mock()
+            ip = accessor.get_ip_addr()
+            return ip, [c.args[0] for c in probe.call_args_list]
+
+    @pytest.mark.parametrize('answering,expected,probed', [
+        ({'169.254.100.1', '169.254.0.1'}, '169.254.100.1', ['169.254.100.1']),
+        ({'169.254.0.1'}, '169.254.0.1', ['169.254.100.1', '169.254.0.1']),
+        (set(), '169.254.100.1', ['169.254.100.1', '169.254.0.1']),
+    ])
+    def test_two_usb0_subnets_use_the_bmc_that_answers(self, answering, expected, probed):
+        """usb0 carrying two subnets, of which the BMC may serve only one"""
+        ip, probes = self._get_ip('169.254.100.2\n169.254.0.2\n', answering)
+        assert ip == expected
+        assert probes == probed
+
+    def test_given_address_is_used_as_is(self):
+        """A caller that knows the BMC address skips the selection"""
+        client = MagicMock()
+        with patch.object(BMCAccessor, 'get_login_password', return_value='****'), \
+                patch.object(BMCAccessor, 'get_ip_addr') as get_ip_addr, \
+                patch.dict(BMCAccessor.__init__.__globals__, RedfishClient=client):
+            BMCAccessor(ip_addr='169.254.0.1')
+        get_ip_addr.assert_not_called()
+        assert client.call_args.args[1] == '169.254.0.1'
+
+    @pytest.mark.parametrize('usb0_stdout', [
+        '169.254.100.2\n',
+        # Two addresses of one subnet name the same BMC.
+        '169.254.100.2\n169.254.100.3\n',
+    ])
+    def test_single_candidate_is_not_probed(self, usb0_stdout):
+        """One candidate is returned as before, without a probe"""
+        ip, probes = self._get_ip(usb0_stdout)
+        assert ip == '169.254.100.1'
+        assert probes == []
+
+    @pytest.mark.parametrize('errors,expected,ports', [
+        ([None], True, [80]),
+        ([ConnectionRefusedError(), None], True, [80, 443]),
+        ([ConnectionRefusedError(), ConnectionRefusedError()], False, [80, 443]),
+        ([socket.timeout()], False, [80]),
+    ])
+    def test_probe_is_bound_to_usb0(self, errors, expected, ports):
+        """The probe leaves on usb0 whatever VRF the caller runs in"""
+        socks = [MagicMock(connect=MagicMock(side_effect=e)) for e in errors]
+        for s in socks:
+            s.__enter__.return_value = s
+            s.__exit__.return_value = False
+        with patch.object(socket, 'socket', side_effect=socks), \
+                patch.object(socket, 'SO_BINDTODEVICE', 25, create=True):
+            assert BMCAccessor._bmc_accepts_connection('169.254.100.1') is expected
+        assert [s.connect.call_args.args[0] for s in socks] == \
+            [('169.254.100.1', p) for p in ports]
+        for s in socks:
+            s.setsockopt.assert_called_once_with(
+                socket.SOL_SOCKET, 25, b'usb0')
+            s.__exit__.assert_called_once()
+
+    def test_probe_survives_socket_allocation_failure(self):
+        """A failed socket() rejects the candidate instead of raising"""
+        with patch.object(socket, 'socket',
+                          side_effect=OSError(24, 'Too many open files')):
+            assert BMCAccessor._bmc_accepts_connection('169.254.100.1') is False
 
 
 class TestBMCAccessorPasswordGeneration:
