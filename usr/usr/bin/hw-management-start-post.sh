@@ -133,8 +133,11 @@ case $sku in
 	HI176|HI177)
 		# disable TC
 		log_info "Disabe Thermal Control for this system: $sku"
-		systemctl stop hw-management-tc.service
-		systemctl disable hw-management-tc.service  
+		# Silence systemctl output: for a unit with a SysV init script, 'disable' prints
+		# "Synchronizing state ... with SysV service script" to stderr, which lands in
+		# syslog at ERR level on every boot although it is expected and harmless.
+		systemctl stop hw-management-tc.service &>/dev/null
+		systemctl disable hw-management-tc.service &>/dev/null
 		;;
 	*)
 		# Do nothing
