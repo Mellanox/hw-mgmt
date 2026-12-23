@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: GPL-2.0-only or BSD-3-Clause
 """Module providing functions for setting asic and module thermal data."""
 import os
+import tempfile
 
 BASE_PATH = "/var/run/hw-management"
 
@@ -91,6 +92,33 @@ def module_data_set_module_counter(module_counter):
         return False
 
 
+def atomic_file_write(file_name, value):
+    """
+    @summary: Replace the content of a file atomically, so a concurrent reader
+              never observes an empty or partially written file.
+              Writing in place with open(..., 'w') truncates the file first and
+              leaves a window where readers get an empty string with rc=0.
+              This script is copied standalone to be used from containers, so
+              it must not depend on hw_management_lib.
+    @param file_name: Full path of the destination file.
+    @param value: Text to write.
+    """
+    fd, tmp_name = tempfile.mkstemp(dir=os.path.dirname(file_name), prefix='.tmp_')
+    try:
+        with os.fdopen(fd, 'w', encoding="utf-8") as f:
+            # mkstemp creates the file with 0600, keep the usual 0644 of a regular write.
+            # Done inside the with block so the fd is closed even if fchmod fails.
+            os.fchmod(f.fileno(), 0o644)
+            f.write(value)
+        os.replace(tmp_name, file_name)  # Atomic on POSIX
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def write_file_data(file_paths_value_dict):
     """
     @summary: Writes thermal data to the relevant files. Files/value passed as dictionary.
@@ -101,8 +129,7 @@ def write_file_data(file_paths_value_dict):
         for fname, value in file_paths_value_dict.items():
             f_name_full = os.path.join(BASE_PATH, "thermal", fname)
             if value is not None:
-                with open(f_name_full, 'w', encoding="utf-8") as f:
-                    f.write("{}\n".format(value))
+                atomic_file_write(f_name_full, "{}\n".format(value))
     except Exception as e:
         print(f"Error writing thermal data: {str(e)}")
         return False
