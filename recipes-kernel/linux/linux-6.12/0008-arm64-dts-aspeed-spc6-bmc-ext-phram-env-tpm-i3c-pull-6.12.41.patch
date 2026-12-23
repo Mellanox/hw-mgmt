@@ -55,6 +55,7 @@ kconfig changes live in their own layers and are out of scope.
       bus pull-ups and the controller comes up at boot without the
       previous late user-space bind workaround.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Dvir Zaguri <dzaguri@nvidia.com>
 ---
  .../boot/dts/aspeed/aspeed-nvidia-spc6-bmc.dts     | 59 ++++++++++++++++++++++

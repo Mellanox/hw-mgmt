@@ -24,6 +24,7 @@ SONiC FIT configs stay unchanged.
 Add aspeed-nvidia-spc6-bmc-openbmc.dts for OpenBMC (phram/SPI)
 with the existing ramrofs node and irot.dtsi.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 ---
  .../aspeed/aspeed-nvidia-spc6-bmc-openbmc.dts | 527 ++++++++++++++++++
