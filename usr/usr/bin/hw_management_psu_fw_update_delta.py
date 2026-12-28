@@ -375,6 +375,9 @@ def update_delta(i2c_bus, i2c_addr, fw_filename):
             # Check FW revision changed. if no - fail.
             new_fw_rev = read_mfr_fw_revision(i2c_bus, i2c_addr)
             print(new_fw_rev)
+            if new_fw_rev is None:
+                print("Failed to read FW revision after update.")
+                exit(1)
             if new_fw_rev != current_fw_rev:
                 print("FW Update successful.")
                 exit(0)
@@ -437,6 +440,9 @@ def update_acbel_460(i2c_bus, i2c_addr, fw_filename):
     # Check FW revision changed. if no - fail.
     new_fw_rev = read_mfr_fw_revision(i2c_bus, i2c_addr)
     print(new_fw_rev)
+    if new_fw_rev is None:
+        print("Failed to read FW revision after update.")
+        exit(1)
     if new_fw_rev != current_fw_rev:
         print("FW Update successful.")
         exit(0)

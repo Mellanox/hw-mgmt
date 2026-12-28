@@ -301,6 +301,9 @@ def murata_update(i2c_bus, i2c_addr, continue_update, fw_filename, primary):
     # 13. To confirm the Power Supply is running upgraded firmware, send the READ_MFG_FW_REVISION command.
     new_fw_rev = read_murata_fw_revision(i2c_bus, i2c_addr, primary)
     print(new_fw_rev)
+    if new_fw_rev is None:
+        print("Failed to read FW revision after update.")
+        exit(1)
 
     if new_fw_rev != current_fw_rev:
         print("FW Update successful.")
