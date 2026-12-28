@@ -24,6 +24,12 @@ SONiC FIT configs stay unchanged.
 Add aspeed-nvidia-spc6-bmc-openbmc.dts for OpenBMC (phram/SPI)
 with the existing ramrofs node and irot.dtsi.
 
+The OpenBMC DTS also describes the eMMC: a mmc-pwrseq-emmc node drives the
+eMMC hardware reset (EMMC_1V8_RST*, GPIOQ7), and the controller runs with
+an 8-bit bus at up to 200 MHz on the pinctrl_emmcg8_default pins, instead
+of the previous 4-bit, 52 MHz setup.
+
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 ---
  .../aspeed/aspeed-nvidia-spc6-bmc-openbmc.dts | 536 ++++++++++++++++++

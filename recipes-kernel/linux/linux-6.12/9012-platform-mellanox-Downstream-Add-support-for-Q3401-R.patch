@@ -12,6 +12,7 @@ Key changes:
 - Dimensions MGX/DGX 1U compliance Tool-less top cover (fast cover opening with no screw)
 - Air Cooled: 7 + 1 redundant fan units C2P not reversable 80x80mm 48V (instead of 9 +1 60x60mm)
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Oleksandr Shamray <oleksandrs@nvidia.com>
 ---
  drivers/platform/mellanox/mlx-platform.c | 259 ++++++++++++++++++++++-

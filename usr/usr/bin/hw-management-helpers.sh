@@ -316,6 +316,16 @@ find_i2c_bus()
         fi
     done
 
+    # udev "remove" events can arrive after hw-management stop has already
+    # deleted the I2C devices and removed $hw_management_path (including the
+    # "stopping" flag). In that case the missing infrastructure is expected,
+    # not an error - only trace it.
+    if [ ! -d "$config_path" ]; then
+        print_function_call "$0" "${FUNCNAME[0]}" \
+	    "hw-management is not running, skip bus_min:$bus_min bus_max:$bus_max"
+        exit 0
+    fi
+
     log_err "I2C infrastructure is not created"
     print_function_call "$0" "${FUNCNAME[0]}" \
 	"I2C infrastructure is not created bus_min:$bus_min bus_max:$bus_max"
@@ -531,14 +541,18 @@ start_sysfs_monitor_if_needed()
 # nothing a second time. --no-block because during the ExecStart of
 # hw-management.service the login is ordered after the very unit we are running
 # under, so a blocking start would wait for its own caller.
+#
+# The login unit remains active once its script has exited, so it is left alone
+# only while the script is still running, and restarted otherwise: a start would
+# do nothing to a unit that remains active after an earlier login.
 start_bmc_login_if_needed()
 {
     print_function_call "$0" "${FUNCNAME[0]}" "entering..."
     check_bmc_is_supported || return 0
-    systemctl is-active --quiet hw-management-bmc-login.service 2>/dev/null && return 0
+    [ "$(systemctl show --property=SubState --value hw-management-bmc-login.service 2>/dev/null)" = "running" ] && return 0
 
     log_info "Starting BMC Redfish login"
-    systemctl start --no-block hw-management-bmc-login.service 2>/dev/null
+    systemctl restart --no-block hw-management-bmc-login.service 2>/dev/null
 }
 
 # This function create or cleans sysfs monitor helper files.
@@ -625,6 +639,7 @@ process_simx_links()
 	# Create the attributes in thermal and environment directories of hw-management.
         dir_list="thermal environment alarm"
         for i in $dir_list; do
+                [ -f "$vm_vpd_path"/"$i" ] || continue
                 while IFS=' ' read -r filename value; do
                         [ -z "$filename" ] && continue
                         [ -L "$hw_management_path"/"$i"/"$filename" ] && check_n_unlink "$hw_management_path"/"$i"/"$filename"
@@ -1430,6 +1445,38 @@ check_asic_chipup_status()
 		print_function_call "$0" "${FUNCNAME[0]}" "missing $asic_chipup_status"
 	fi
 	return 1
+}
+
+# Return 0 if the SDK has initialized the ASIC (sx_core exposes the ASIC
+# temperature label only while the SDK is up). Used to decide whether the
+# chipup state saved in /run by a previous stop is still valid: if the SDK is
+# not running, creating mlxsw_minimal now would race with the SDK start-up reset
+# (MRSR) and leave the driver latched in FW status RUNNING_RESET (0 RPM / 0 C).
+# The sxcore add event does the chipup once the SDK is initialized.
+check_sdk_asic_started()
+{
+	local asic_idx=${1:-0}
+
+	if [ -f "/sys/module/sx_core/asic${asic_idx}/temperature/label" ]; then
+		return 0
+	fi
+	print_function_call "$0" "${FUNCNAME[0]}" "SDK not started for asic:$asic_idx"
+	return 1
+}
+
+# Return 0 if the chipup state saved in /run by a previous stop can be restored
+# on start. Normally the SDK must be up (see check_sdk_asic_started). CI and
+# verification OSes (/etc/autochipup) bring up mlxsw_minimal by hw-management
+# chipup without the SDK, so no sxcore add event follows and the saved state
+# must be restored unconditionally. If the SDK does start later there, the
+# sxcore add event re-probes the device.
+check_asic_chipup_restore_allowed()
+{
+	if [ -f /etc/autochipup ]; then
+		print_function_call "$0" "${FUNCNAME[0]}" "autochipup"
+		return 0
+	fi
+	check_sdk_asic_started 0
 }
 
 # SODIMM temperatures (C) for setting in scale 1000
@@ -2257,6 +2304,7 @@ write_pwm_mlxreg()
 
 	# mlxreg prompts for confirmation. Do not use unbounded "yes":
 	# mlxreg closes stdin after the first answer and "yes" logs Broken pipe.
+	print_function_call "$0" "${FUNCNAME[0]}" "Setting PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex)."
 	if command -v timeout >/dev/null 2>&1; then
 		printf 'y\ny\ny\n' | timeout 5 mlxreg -d "$mt_dev" --reg_name MFSC \
 			--indexes pwm=0x0 --set pwm_duty_cycle="$pwm_hex" >/dev/null 2>&1
@@ -2266,25 +2314,14 @@ write_pwm_mlxreg()
 			--indexes pwm=0x0 --set pwm_duty_cycle="$pwm_hex" >/dev/null 2>&1
 		mlxreg_rc=$?
 	fi
-
 	if [ "$mlxreg_rc" -ne 0 ]; then
-		# Removal mid-transaction applies only to an mst device node.
-		# A PCI BDF is not a file, so -e on it is always false.
-		case "$mt_dev" in
-		/*)
-			# mlxreg can fail if the mst device is removed during the transaction.
-			# That case is expected: log info instead of an error.
-			if [ ! -e "$mt_dev" ]; then
-				log_info "Can't set PWM via mlxreg; mst device removed (asic=$asic_index dev=$mt_dev pwm=$pwm_hex rc=$mlxreg_rc)."
-				return 1
-			fi
-			;;
-		esac
-		log_err "Failed to set PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex rc=$mlxreg_rc)."
+		log_info "Can't set PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex rc=$mlxreg_rc)."
+		print_function_call "$0" "${FUNCNAME[0]}" "Can't set PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex rc=$mlxreg_rc)."
 		return 1
 	fi
 
-	log_info "Set PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex)."
+	log_info "Set PWM via mlxreg successfully (asic=$asic_index dev=$mt_dev pwm=$pwm_hex)."
+	print_function_call "$0" "${FUNCNAME[0]}" "Set PWM via mlxreg (asic=$asic_index dev=$mt_dev pwm=$pwm_hex)."
 	return 0
 }
 
@@ -2309,13 +2346,9 @@ set_asic_pwm_speed_safe()
 		write_pwm_mlxreg "$asic_index" "$pwm_speed"
 		return_code=$?
 		if [ $return_code -ne 0 ]; then
-			print_function_call "$0" "${FUNCNAME[0]}" "Failed to set PWM via mlxreg (asic=$asic_index pwm=$pwm_speed). Trying to set via sysfs as last chance"
-			if [ -e "$thermal_path/pwm1" ]; then
-				echo "$pwm_speed" > "$thermal_path/pwm1"
-			else
-				print_function_call "$0" "${FUNCNAME[0]}" "PWM sysfs is missing; ASIC PWM control is not configured."
-				return 1
-			fi
+			print_function_call "$0" "${FUNCNAME[0]}" "Can't set PWM via mlxreg (asic=$asic_index pwm=$pwm_speed)."
+			log_info "Can't set PWM via mlxreg (asic=$asic_index pwm=$pwm_speed)."
+			return 1
 		fi
 	fi
 	return 0

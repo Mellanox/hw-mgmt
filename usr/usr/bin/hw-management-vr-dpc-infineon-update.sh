@@ -988,6 +988,70 @@ check_otp_space() {
     return 0
 }
 
+# OTP bytes a section needs: the size in its .params, or its file size if that is larger.
+_section_otp_bytes() {
+    local bin="$1" params="$2" p_size file_size
+    p_size=$(sed -n 's/^size=\([0-9][0-9]*\)$/\1/p' "$params" 2>/dev/null | head -n 1)
+    file_size=$(wc -c < "$bin" 2>/dev/null | tr -d '[:space:]')
+    [ -n "$p_size" ] || p_size=0
+    [ -n "$file_size" ] || file_size=0
+    [ "$p_size" -gt "$file_size" ] && echo "$p_size" || echo "$file_size"
+}
+
+# 0 if the section must be uploaded: no expected CRC, or it differs from the device GET_CRC.
+_section_needs_upload() {
+    local bin="$1" params="$2" hc exp_crc dev_crc
+    exp_crc=$(_read_section_crc_expected_from_params "$params")
+    [ -n "$exp_crc" ] || return 0
+    hc=$(_od_hex_n 1 "$bin"); [ -n "$hc" ] || hc=0
+    dev_crc=$(get_crc $I2C_BUS $DEVICE_ADDR $((16#$hc))) || return 0
+    [ -n "$dev_crc" ] || return 0
+    [ "$(_normalize_crc32_hex "$dev_crc")" = "$(_normalize_crc32_hex "$exp_crc")" ] && return 1
+    return 0
+}
+
+# 0 if check_otp_fits_sections counted the section for upload.
+_section_counted_for_upload() {
+    local bin
+    for bin in "${SECTIONS_TO_UPLOAD[@]}"; do
+        [ "$bin" = "$1" ] && return 0
+    done
+    return 1
+}
+
+# Invalidating a section (AN001 6.2) cannot be undone. Refuse before the first invalidation
+# if the sections that still need uploading do not fit in the remaining OTP.
+# SECTIONS_TO_UPLOAD keeps the decision: the upload loop must not re-read the CRC and add a
+# section that was not counted here.
+check_otp_fits_sections() {
+    local bin need=0 remaining
+    SECTIONS_TO_UPLOAD=()
+    for bin in "$@"; do
+        _section_needs_upload "$bin" "${bin%.bin}.params" || continue
+        SECTIONS_TO_UPLOAD+=("$bin")
+        need=$((need + $(_section_otp_bytes "$bin" "${bin%.bin}.params")))
+    done
+    [ "$need" -gt 0 ] || return 0
+    # -n (DRY_RUN) never uploads or invalidates: report a shortage but let the scratchpad checks run.
+    remaining=$(get_otp_partition_size_remaining $I2C_BUS $DEVICE_ADDR) || {
+        if [ "${DRY_RUN:-0}" -eq 1 ]; then
+            log_warn "[DRY_RUN] Cannot read OTP space remaining"
+            return 0
+        fi
+        log_error "Cannot read OTP space remaining; nothing invalidated"
+        return 1
+    }
+    if [ "$remaining" -lt "$need" ]; then
+        if [ "${DRY_RUN:-0}" -eq 1 ]; then
+            log_warn "[DRY_RUN] OTP space insufficient: sections to upload need $need bytes, $remaining remaining; a real flash would stop"
+            return 0
+        fi
+        log_error "OTP space insufficient: sections to upload need $need bytes, $remaining remaining; nothing invalidated"
+        return 1
+    fi
+    log_info "OTP space OK: sections to upload need $need bytes, $remaining remaining"
+}
+
 # Invalidate existing OTP data (AN-001 6.2 / 6.2.1).
 # invalidate_otp 1 = invalidate all: BLOCK_WRITE(0xFD, 4, 0xfe, 0xfe, 0, 0) then WRITE_BYTE(0xFE, 0x12).
 # invalidate_otp 0 <hc> <xv> = invalidate one section: BLOCK_WRITE(0xFD, 4, hc, XVcode, 0, 0) then 0x12 (AN001 6.2).
@@ -1936,8 +2000,10 @@ program_device() {
             fi
             section_bins=("${section_bins_filtered[@]}")
             log_info "Flashing only section(s) with HC=0x$(printf '%02x' $requested_hc) (${#section_bins[@]} section(s))"
+            check_otp_fits_sections "${section_bins[@]}" || return 1
         else
             # Full .txt: invalidate only OTP sections whose HC is not in this config (not global wipe).
+            check_otp_fits_sections "${section_bins[@]}" || return 1
             invalidate_otp_sections_not_in_config "${section_bins[@]}" || {
                 return 1
             }
@@ -1955,28 +2021,18 @@ program_device() {
             [ -z "$sec_hc_skip" ] && sec_hc_skip=0
             sec_hc_skip=$((16#$sec_hc_skip))
             exp_crc=$(_read_section_crc_expected_from_params "$section_params_file")
-            if [ -n "$exp_crc" ]; then
-                dev_crc=$(get_crc $I2C_BUS $DEVICE_ADDR $sec_hc_skip) || dev_crc=""
-                if [ -n "$dev_crc" ]; then
-                    nx=$(_normalize_crc32_hex "$dev_crc")
-                    ex=$(_normalize_crc32_hex "$exp_crc")
-                    if [ "$nx" = "$ex" ]; then
-                        if [ $DRY_RUN -eq 1 ]; then
-                            log_info "[DRY_RUN] Would skip section HC=0x$(printf '%02x' $sec_hc_skip): OTP GET_CRC $nx matches config $ex (no upload)."
-                        else
-                            log_info "Skipping section HC=0x$(printf '%02x' $sec_hc_skip): OTP CRC $nx matches config (no upload)."
-                        fi
-                        continue
-                    else
-                        if [ $DRY_RUN -eq 1 ]; then
-                            log_info "[DRY_RUN] CRC check: OTP GET_CRC $nx vs config $ex — mismatch; would continue (scratchpad / simulate upload)."
-                        else
-                            log_info "CRC check: OTP GET_CRC $nx vs config $ex — mismatch; uploading section."
-                        fi
-                    fi
+            # The CRC was compared once, in check_otp_fits_sections, where the OTP space was
+            # counted. Reading it again here could add a section that has no space reserved.
+            if ! _section_counted_for_upload "$flash_file"; then
+                if [ $DRY_RUN -eq 1 ]; then
+                    log_info "[DRY_RUN] Would skip section HC=0x$(printf '%02x' $sec_hc_skip): OTP GET_CRC matches config $exp_crc (no upload)."
                 else
-                    log_warn "GET_CRC failed or empty for HC=0x$(printf '%02x' $sec_hc_skip); cannot compare to config $exp_crc (continuing)."
+                    log_info "Skipping section HC=0x$(printf '%02x' $sec_hc_skip): OTP CRC matches config $exp_crc (no upload)."
                 fi
+                continue
+            fi
+            if [ -n "$exp_crc" ]; then
+                log_info "Section HC=0x$(printf '%02x' $sec_hc_skip): OTP CRC differs from config $exp_crc or could not be read; uploading section."
             elif [ $DRY_RUN -eq 1 ]; then
                 log_info "[DRY_RUN] No section_crc_expected in $(basename "$section_params_file"); CRC pre-check skipped (section still processed)."
             fi

@@ -35,6 +35,7 @@ Provide the capability bit mask for the smart switch and NG800 hotplug
 tables, as it is done for the XDR tables. Drop the duplicated FAN2
 register definitions.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Felix Radensky <fradensky@nvidia.com>
 Reviewed-by: Vadim Pasternak <vadimp@nvidia.com>
 ---

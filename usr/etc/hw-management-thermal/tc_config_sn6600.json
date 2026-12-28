@@ -1,6 +1,6 @@
  {
 	"name": "sn6600",
-	"tc_version": "2.0",
+	"tc_version": "2.5",
 	"dmin" : {
 		"C2P": {
 			"fan_err": {
@@ -18,8 +18,8 @@
 	"psu_fan_pwm_decode" : {"0:100": -1},
 	"fan_trend" : {
         "C2P": {
-			"0" : {"rpm_min":4500, "rpm_max":18700, "slope": 191.7, "pwm_min" : 30, "pwm_max_reduction" : 10},
-			"1" : {"rpm_min":3650, "rpm_max":15100, "slope": 154.5, "pwm_min" : 30, "pwm_max_reduction" : 10}}
+			"0" : {"rpm_min":6300, "rpm_max":18700, "slope": 177.1, "pwm_min" : 30, "pwm_max_reduction" : 10},
+			"1" : {"rpm_min":5100, "rpm_max":15100, "slope": 142.9, "pwm_min" : 30, "pwm_max_reduction" : 10}}
 	},
 	"dev_parameters" : {
 		"asic\\d*":           {"pwm_min": 30, "pwm_max" : 100, "val_min":"!70000", "val_max":"!100000", "poll_time": 3, "sensor_read_error":100}, 

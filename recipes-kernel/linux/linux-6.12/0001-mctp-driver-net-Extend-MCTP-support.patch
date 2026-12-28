@@ -13,6 +13,7 @@ shared by the transports: MCTP tracepoints, transport statistics, and
 error-injection helpers (I2C/SPI/USB/socket) used for testing, and
 extends the core MCTP routing, device and socket code accordingly.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 [Rebased from 6.12.41 onto 6.12.94: the following pieces the patch was
  carrying are already present upstream in 6.12.94, so their hunks were
