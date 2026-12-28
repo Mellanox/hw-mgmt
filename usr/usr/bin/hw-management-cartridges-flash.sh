@@ -39,16 +39,53 @@ if [[ -z "$TEMP_DIR" ]]; then
     TEMP_DIR_CREATED=1
 fi
 
+# Device state changed while flashing. Kept at script level so the EXIT trap
+# can undo it if a signal interrupts the flash.
+FLASH_WP_ATTR=""
+FLASH_WP_ORIG=""
+FLASH_NVMEM_WP=""
+FLASH_NVMEM_WP_ORIG=""
+FLASH_EEPROM_PATH=""
+FLASH_EEPROM_PERMS=""
+FLASH_UNBOUND_DEV=""
+
+# Undo any device change still pending (write protection, EEPROM permissions,
+# at24 driver binding). Safe to call repeatedly: each item is cleared once restored.
+restore_device_state()
+{
+    if [[ -n "$FLASH_UNBOUND_DEV" ]]; then
+        echo "$FLASH_UNBOUND_DEV" > /sys/bus/i2c/drivers/at24/bind 2>/dev/null
+        FLASH_UNBOUND_DEV=""
+    fi
+    if [[ -n "$FLASH_EEPROM_PERMS" ]] && [[ -e "$FLASH_EEPROM_PATH" ]]; then
+        chmod "$FLASH_EEPROM_PERMS" "$FLASH_EEPROM_PATH" 2>/dev/null
+    fi
+    FLASH_EEPROM_PERMS=""
+    if [[ -n "$FLASH_WP_ORIG" ]] && [[ -f "$FLASH_WP_ATTR" ]]; then
+        echo "$FLASH_WP_ORIG" > "$FLASH_WP_ATTR" 2>/dev/null
+    fi
+    FLASH_WP_ORIG=""
+    if [[ -n "$FLASH_NVMEM_WP_ORIG" ]] && [[ -f "$FLASH_NVMEM_WP" ]]; then
+        echo "$FLASH_NVMEM_WP_ORIG" > "$FLASH_NVMEM_WP" 2>/dev/null
+    fi
+    FLASH_NVMEM_WP_ORIG=""
+}
+
 # Cleanup function
 cleanup_temp_dir()
 {
+    restore_device_state
     if [[ -n "$TEMP_DIR_CREATED" ]] && [[ -d "$TEMP_DIR" ]]; then
         rm -rf "$TEMP_DIR"
     fi
 }
 
-# Register cleanup on exit
-trap cleanup_temp_dir EXIT INT TERM
+# Register cleanup on exit. Signals must stop the script (a trap handler that
+# merely returns would resume the flash loop with its temp files deleted):
+# exit from the signal traps and let the EXIT trap do the cleanup once.
+trap cleanup_temp_dir EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Function to log messages
 log_message()
@@ -410,9 +447,11 @@ flash_eeprom()
     if [[ -f "$unbind_path" ]] && [[ -f "$bind_path" ]]; then
         log_message "info" "Unbinding EEPROM driver to clear cache (before modifying settings)"
         if echo "$device_name" > "$unbind_path" 2>/dev/null; then
+            FLASH_UNBOUND_DEV="$device_name"
             sleep 0.2
             log_message "info" "Rebinding EEPROM driver"
             if echo "$device_name" > "$bind_path" 2>/dev/null; then
+                FLASH_UNBOUND_DEV=""
                 sleep 0.5
                 log_message "info" "Driver rebound successfully"
 
@@ -445,6 +484,8 @@ flash_eeprom()
     local wp_original=""
     if [[ -f "$wp_attr" ]]; then
         wp_original=$(cat "$wp_attr" 2>/dev/null)
+        FLASH_WP_ATTR="$wp_attr"
+        FLASH_WP_ORIG="$wp_original"
         log_message "info" "Found write_protect attribute, current value: $wp_original"
         if ! echo 0 > "$wp_attr" 2>/dev/null; then
             log_message "warning" "Failed to disable write_protect attribute"
@@ -460,6 +501,8 @@ flash_eeprom()
     local nvmem_wp_original=""
     if [[ -f "$nvmem_wp" ]]; then
         nvmem_wp_original=$(cat "$nvmem_wp" 2>/dev/null)
+        FLASH_NVMEM_WP="$nvmem_wp"
+        FLASH_NVMEM_WP_ORIG="$nvmem_wp_original"
         log_message "info" "Found nvmem write_protect: $nvmem_wp_original"
         if ! echo 0 > "$nvmem_wp" 2>/dev/null; then
             log_message "warning" "Failed to disable nvmem write_protect"
@@ -488,6 +531,8 @@ flash_eeprom()
                 log_message "info" "nvmem write protection restored to: $nvmem_wp_original"
             fi
         fi
+        FLASH_WP_ORIG=""
+        FLASH_NVMEM_WP_ORIG=""
     }
 
     # Step 3: Save original permissions and set write permissions
@@ -499,9 +544,12 @@ flash_eeprom()
         original_perms="644"
     fi
 
-    # Ensure EEPROM is writable
+    # Ensure EEPROM is writable (record state first so a signal restores it)
+    FLASH_EEPROM_PATH="$eeprom_path"
+    FLASH_EEPROM_PERMS="$original_perms"
     if ! chmod 666 "$eeprom_path" 2>/dev/null; then
         log_message "err" "Failed to set write permissions on EEPROM: $eeprom_path"
+        FLASH_EEPROM_PERMS=""
         restore_write_protection  # Restore before returning
         return 1
     fi
@@ -528,6 +576,7 @@ flash_eeprom()
     if ! chmod "$original_perms" "$eeprom_path" 2>/dev/null; then
         log_message "warning" "Failed to restore original EEPROM permissions"
     fi
+    FLASH_EEPROM_PERMS=""
 
     # Always restore write protection before returning
     restore_write_protection
@@ -691,8 +740,10 @@ process_cartridge()
     if [[ -f "$unbind_path" ]] && [[ -f "$bind_path" ]]; then
         log_message "info" "Unbinding driver before verification to ensure fresh read from EEPROM"
         if echo "$device_name" > "$unbind_path" 2>/dev/null; then
+            FLASH_UNBOUND_DEV="$device_name"
             sleep 0.2
             if echo "$device_name" > "$bind_path" 2>/dev/null; then
+                FLASH_UNBOUND_DEV=""
                 sleep 0.5
                 log_message "info" "Driver rebound for verification"
 
