@@ -672,6 +672,11 @@ class TestRunner:
                 'cwd': self.tests_dir
             },
             {
+                'name': 'Pytest: TC fan redundancy error count',
+                'cmd': [sys.executable, '-m', 'pytest', 'offline/test_hw_management_thermal_fan_redundancy_err_count.py', '--tb=short'],
+                'cwd': self.tests_dir
+            },
+            {
                 'name': 'VR DPC flashing tool safety (shell)',
                 'cmd': ['bash', 'offline/hw_management_vr_dpc_safety_test.sh'],
                 'cwd': self.tests_dir
