@@ -515,6 +515,40 @@ tools/gen-platform-config.py --i2c Rosalind_I2C_Devices_SW.xlsx \
   switch on that path (`I2C5_SOC_SPST_EN`).
 - No N6150_LD platform yet, so stage surrogate is not supported.
 
+## N6164_LD open points
+
+The N6164_LD (Kessel, HI196, VMOD0023) is an N6100_LD without the cable
+cartridges and the leakage sensors: same management and switch boards and
+CPLD register map. Its config comes from the N6100_LD documents with
+`Kessel-FRU-ONIE_rev001.xlsx`; hw-management supports HI196 on the
+`n6164_bu` branch, so the devtree comes from its scripts (`--hwm-script`):
+
+```sh
+tools/gen-platform-config.py --i2c Rosalind_I2C_Devices_SW.xlsx \
+    --skip-desc Cartridge \
+    --regmap Rosalind_SW_RegMap_04.xlsx \
+    --onie Kessel-FRU-ONIE_rev001.xlsx \
+    --hw-mgt-id FruInfoEepromFormat_rev2.22.xlsx \
+    --schematic Rosalind_MGMT_Schematics_602-9T500-0200-B00.pdf \
+    --schematic Rosalind_SWB_C06_Schematics_602-9K42W-1306-C06_SWB.pdf \
+    --devtree-from-bom \
+    --bom 'V0-L*EgEiFcGbGbRiRaSbT0XbCb-S*EiFcGbGbGeHcOfOfRmRmRmRmRmRmRmRmRmRmRmRmRmRmRmRmXe' \
+    --hwm-script <n6164_bu>/usr/usr/bin/hw-management.sh \
+    --mux-parent 0 --mux-addr none --mux-first-bus 5 --mux-count 67 \
+    --board '^(CPU|MEM|MGMT)\b|VPD=MGMT' --board '.=SWB' \
+    --out platforms/N6164_LD
+```
+
+- The I2C table is the N6100_LD one; its cartridge EEPROM rows (0x50 and
+  0x51 on channels 64-67) are left out with `--skip-desc`, as hw-management
+  HI196 creates no cartridge device. The other 32 devices match N6100_LD.
+- `platform.conf` sources the N6100_LD one, so its open points apply, and
+  sets the differences: platform driver `nvsw-host-nvl6` (DMI HI196),
+  `config/cartridge_counter` 0 and `LEAKAGE_NUM=0` (`leakage_counter`).
+- The BOM string is the N6100_LD unit one, to replace by the one of the
+  first N6164_LD (`dmidecode -s system-version`).
+- No surrogate in the HW_MGT_ID sheet, stage surrogate is not supported.
+
 ## N6350_LD open points
 
 The N6350_LD (Belmont CPO, HI204, VMOD0023) has the N6100_LD management
