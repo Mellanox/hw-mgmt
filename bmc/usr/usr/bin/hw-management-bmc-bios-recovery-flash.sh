@@ -445,12 +445,12 @@ main() {
 	print_banner
 	print_config
 
+	verify_image_file
 	preflight
 	ensure_host_powered_off
 
 	bank=$(get_inactive_flash_bank)
 	select_spi_bank "$bank"
-	verify_image_file
 	run_flashrom_write
 	verify_flash_contents
 	restore_spi_mux_default
