@@ -2028,6 +2028,7 @@ process_leak_detectors()
 
 	local total_configured=0
 	local total_skipped=0
+	local total_expected=0
 
 	local i=0
 	while [ "$i" -lt "$num_detectors" ]; do
@@ -2056,6 +2057,7 @@ EOF
 			continue
 		fi
 
+		total_expected=$((total_expected + 1))
 		log_message "info" "Processing leak detector: $detector_name (Channels: $num_channels)"
 
 		device_found=0
@@ -2124,6 +2126,14 @@ EOF
 	done
 
 	log_message "info" "A2D configuration complete: $total_configured devices configured, $total_skipped detectors skipped"
+
+	# Detectors were configured but none could be set up: report failure.
+	# (An empty detector list is a valid platform configuration.)
+	if [ "$total_expected" -gt 0 ] && [ "$total_configured" -eq 0 ]; then
+		log_message "err" "None of the $total_expected configured leak detectors could be set up"
+		return 1
+	fi
+	return 0
 }
 
 # Main execution
@@ -2141,11 +2151,12 @@ main()
 		exit 1
 	fi
 
-	process_leak_detectors
+	local rc=0
+	process_leak_detectors || rc=$?
 
-	log_message "info" "A2D Configuration Script Completed"
+	log_message "info" "A2D Configuration Script Completed (rc=$rc)"
 
-	exit 0
+	exit "$rc"
 }
 
 main "$@"
