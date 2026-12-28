@@ -657,6 +657,11 @@ class TestRunner:
                 'cwd': self.tests_dir
             },
             {
+                'name': 'Pytest: systemd units stay up for SONiC (Bug 5499684)',
+                'cmd': [sys.executable, '-m', 'pytest', 'offline/test_hw_management_systemd_units.py', '--tb=short'],
+                'cwd': self.tests_dir
+            },
+            {
                 'name': 'Pytest: labels_ready indicator',
                 'cmd': [sys.executable, '-m', 'pytest', 'offline/test_hw_management_labels_ready.py', '--tb=short'],
                 'cwd': self.tests_dir
@@ -664,6 +669,11 @@ class TestRunner:
             {
                 'name': 'Pytest: TC _exit_wait (stop timeout)',
                 'cmd': [sys.executable, '-m', 'pytest', 'offline/test_hw_management_thermal_exit_wait.py', '--tb=short'],
+                'cwd': self.tests_dir
+            },
+            {
+                'name': 'VR DPC flashing tool safety (shell)',
+                'cmd': ['bash', 'offline/hw_management_vr_dpc_safety_test.sh'],
                 'cwd': self.tests_dir
             },
             {

@@ -10,6 +10,7 @@ CPLD. Expose them as "sgmii_phy2_reset" (eth0) and "sgmii_phy_reset"
 (eth1), the same names as on the other NVLink switches, so the names keep
 their port meaning.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Nadav Hugi <nhugi@nvidia.com>
 ---
  drivers/platform/mellanox/nvsw-host-nvl6.c | 8 +++++++-

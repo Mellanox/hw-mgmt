@@ -1,4 +1,133 @@
 ================================================================================
+- V.7.0070.2935
+- Wed, 23 Dec 2026
+--------------------------------------------------------------------------------
+
+- New features
+    - 
+
+- Bug fixes
+    - #N/A, hw-mgmt: patches: Fix 6.12.41 patch headers for the SONiC pre-flight check (#3393), 8c004f9
+    - #5535128, hw-mgmt: scripts: Use atomic writes in independent mode thermal update (#3392), 9fa1217
+    - #N/A, hw-mgmt: virtual: Remove the HI203 mock (#3383), fb10ba5
+    - #5517058, Allow 6.12.94 bmc backward compatability with 6.12.41 (#3387), 73f94f9
+    - #5211389, hw-mgmt: patches: 6.1-6.12: Add AMD debug MSRs to local APIC lockup dump, f87a2ca
+    - #5211389, Apic dump 3000 br (#3358), b4a86c9
+    - #5518508, hw-mgmt: patches: Keep the reset watchdog action on XDR systems, 03df0f8
+    - #5316190, hw-mgmt: bmc: Fix third round of DPC review findings, f35481e
+    - #5316190, hw-mgmt: bmc: Create DPC test input files at run time, 6fb6248
+    - #5316190, hw-mgmt: bmc: Make DPC safety test work without jq, c816b05
+    - #5316190, hw-mgmt: bmc: Fix second round of DPC review findings, 6d75bcc
+    - #5316190, hw-mgmt: bmc: Fix DPC flashing tool safety issues, 09db67a
+    - #5316190, hw-mgmt: bmc: Add DPC flashing tool tests and docs, cbc5552
+    - #5316190, hw-mgmt: bmc: Adapt DPC flashing tool for SONiC BMC, a5aa8be
+    - #5316190, hw-mgmt: bmc: Import DPC flashing tool from OpenBMC, 5580385
+    - #5517303, hw-mgmt: scripts: Suppress find broken pipe error on JTAG enable check, 110dcbc
+    - #N/A, hw-mgmt: virtual: Remove the HI203 mock, 9070785
+    - #5459733, hw-mgmt: devtree: Remove CPU-inaccessible EEPROMs on N51XX_LD, e4a67c3
+    - #5493322, hw-mgmt: virtual: Remove LED delay attributes from the HI194 mock, 25a7a27
+    - #5375649, hw-mgmt: patches: Remove asic_pg_fail from the SPC6 platform driver, 325e316
+
+- Kernel Patches for New Features:
+    - 
+
+- For detailed patch list: Please view: https://github.com/Mellanox/hw-mgmt/blob/V.7.0070.2935/recipes-kernel/linux/Patch_Status_Table.txt
+
+- Known issues and limitations:
+    - Systems like sn2700 which contain delta 460 PSU may have "Error getting sensor data: dps460/#25: Can't read"
+      which is a temporary inaccessibility of certain alarm attributes read from the PSU.
+    - Systems may show a message of WARNING kernel: … supply vcc not found, using dummy regulator"
+    - Systems SN2010, SN2100, SN2410, SN2700 and SN2740 (and their "-B" variants) require the following flag in kernel cmdline:
+      "acpi_enforce_resources=lax acpi=noirq".
+
+
+================================================================================
+- V.7.0070.2934
+- Wed, 16 Dec 2026
+--------------------------------------------------------------------------------
+
+- New features
+    - 
+
+- Bug fixes
+    - #N/A, hw-mgmt: patches: Fix 6.12 patch headers for the SONiC pre-flight check (#3345), 0a3073e
+    - #5494575, hw-mgmt: virtual: Remove leakage sensors from the HI201 mock (#3336), d119357
+    - #5434341, hw-mgmt: scripts: Fix 0 RPM / 0C on SPC1 after service restart, 961af9b
+    - #5328941, bmc: reset-cause: exclude WDT7 SW from warm evidence (#3216) (#3311), 4615a1f
+    - #5499684, hw-mgmt: scripts: Keep the BMC login service active once it is done, 7727e18
+    - #5376410, hw-mgmt: scripts: Drop error to syslog on PWM mlxreg write, 63184aa
+    - #5464643, hw-mgmt: virtual: Correct the HI183 mock EEPROM identity, 4e4a14f
+    - #5464695, hw-mgmt: virtual: Restore HI183 mock thermal sensors, 8eae623
+    - #5342844, hw-mgmt: scripts: Skip missing SimX overlay files, 77eb4d9
+    - #5332862, hw-mgmt: bmc: Export kernel restart reason in reset cause (#3293), 789ca09
+    - #N/A, Update changelog and release notes for V.7.0070.2933, 1259210
+    - #5474600, hw-mgmt: thermal: Fix SN6600 fan speed limits, e89291f
+    - #N/A, hw-mgmt: kernel 6.12 BMC: Tag AST2700 WDT restart reason (#3284), f0e6a1c
+    - #5486241, hw-mgmt: scripts: Fix ASIC chipup retry delay, 0bd1acf
+    - #5484346, hw-mgmt: scripts: Lower "already active" log level to warning (#3275), 135d99c
+    - #5484355, hw-mgmt: scripts: Don't log ERR from find_i2c_bus after hw-management stop (#3277), 6fe0c28
+    - #5480162, hw-mgmt: scripts: Make TPM lock file accessible to all users, f979b87
+    - #5262241, hw-mgmt: patches: amd-xgbe: Force LEDs off on admin-down, d9a253e
+    - #5372757, hw-mgmt: patches: Update unplanned cpu reboot patches, 2cfbb09
+    - #5481850, hw-mgmt: patches: Scope RAA228942/943 isl68137 restrictions to own variants (#3254) (#3267), b97aa5f
+
+- Kernel Patches for New Features:
+    - 
+
+- For detailed patch list: Please view: https://github.com/Mellanox/hw-mgmt/blob/V.7.0070.2934/recipes-kernel/linux/Patch_Status_Table.txt
+
+- Known issues and limitations:
+    - Systems like sn2700 which contain delta 460 PSU may have "Error getting sensor data: dps460/#25: Can't read"
+      which is a temporary inaccessibility of certain alarm attributes read from the PSU.
+    - Systems may show a message of WARNING kernel: … supply vcc not found, using dummy regulator"
+    - Systems SN2010, SN2100, SN2410, SN2700 and SN2740 (and their "-B" variants) require the following flag in kernel cmdline:
+      "acpi_enforce_resources=lax acpi=noirq".
+
+
+================================================================================
+- V.7.0070.2933
+- Wed, 09 Dec 2026
+--------------------------------------------------------------------------------
+
+- New features
+    - 
+
+- Bug fixes
+    - #5474600, hw-mgmt: thermal: Fix SN6600 fan speed limits, e89291f
+    - #N/A, hw-mgmt: kernel 6.12 BMC: Tag AST2700 WDT restart reason (#3284), f0e6a1c
+    - #5486241, hw-mgmt: scripts: Fix ASIC chipup retry delay, 0bd1acf
+    - #5484346, hw-mgmt: scripts: Lower "already active" log level to warning (#3275), 135d99c
+    - #5484355, hw-mgmt: scripts: Don't log ERR from find_i2c_bus after hw-management stop (#3277), 6fe0c28
+    - #5480162, hw-mgmt: scripts: Make TPM lock file accessible to all users, f979b87
+    - #5262241, hw-mgmt: patches: amd-xgbe: Force LEDs off on admin-down, d9a253e
+    - #5372757, hw-mgmt: patches: Update unplanned cpu reboot patches, 2cfbb09
+    - #5481850, hw-mgmt: patches: Scope RAA228942/943 isl68137 restrictions to own variants (#3254) (#3267), b97aa5f
+    - #N/A, hw-mgmt: .github: Add vvityukov to CODEOWNERS, 8d3a87f
+    - #5482434, hw-mgmt: sensors: Revert RAA228943 Temp 2 label change (#3262), 317ce66
+    - #N/A, Update changelog and release notes for V.7.0070.2932, b1dc102
+    - #7185652, hw-mgmt: scripts: Redfish pass messages to own logger instead of syslog, a4565f8
+    - #N/A, Update changelog and release notes for V.7.0070.2931, 3c5e9f0
+    - #5432760, hw-mgmt: virtual: Add PSU VPD for the MSN2700 virtual platform (#3208) (#3236), f11c410
+    - #5445084, hw-mgmt: scripts: Drop journal and dmesg from dump, copy logs to syslog, 1a461bf
+    - #5458233, hw-mgmt: virtual: Add PSU VPD for the SN6600 virtual platform, 714bfbf
+    - #5461322, hw-mgmt: scripts: Report Delta 2700 PSU FW version, c3af20f
+    - #N/A, Update changelog and release notes for V.7.0070.2930, 76ad01b
+    - #5439531, hw-mgmt: labels: Fix N6100_LD voltmon labels, 5936e98
+
+- Kernel Patches for New Features:
+    - 
+
+- For detailed patch list: Please view: https://github.com/Mellanox/hw-mgmt/blob/V.7.0070.2933/recipes-kernel/linux/Patch_Status_Table.txt
+
+- Known issues and limitations:
+    - Systems like sn2700 which contain delta 460 PSU may have "Error getting sensor data: dps460/#25: Can't read"
+      which is a temporary inaccessibility of certain alarm attributes read from the PSU.
+    - Systems may show a message of WARNING kernel: … supply vcc not found, using dummy regulator"
+    - Systems SN2010, SN2100, SN2410, SN2700 and SN2740 (and their "-B" variants) require the following flag in kernel cmdline:
+      "acpi_enforce_resources=lax acpi=noirq".
+
+
+================================================================================
 - V.7.0070.2932
 - Thu, 03 Dec 2026
 --------------------------------------------------------------------------------

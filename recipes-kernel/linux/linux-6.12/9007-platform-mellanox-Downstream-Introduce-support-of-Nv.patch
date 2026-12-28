@@ -14,6 +14,13 @@ System contains the following components:
 Add the structures related to the new systems to allow proper activation
 of the all required platform driver.
 
+In the l1_scale_out register IO data, expose leakage5 and leakage6 (bits 4
+and 5 of the leakage register) next to leakage1-4, and add the
+sgmii_phy2_reset attribute (bit 5 of RESET_GP1). Fix the attribute name
+"graseful_pwr_off" to "graceful_pwr_off"; sysfs users must use the
+corrected name.
+
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Oleksandr Shamray <oleksandrs@nvidia.com>
 Reviewed-by: Vadim Pasternak <vadimp@nvidia.com>
 ---

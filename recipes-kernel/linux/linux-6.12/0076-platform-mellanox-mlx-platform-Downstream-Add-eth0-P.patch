@@ -10,6 +10,7 @@ attribute, which controls the reset line of the eth0 management PHY in
 the Comex CPLD (register 0x2517, bit 5). The CPLD pulses the reset when 0
 is written and returns the bit to 1 by itself.
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Nadav Hugi <nhugi@nvidia.com>
 ---
  drivers/platform/mellanox/mlx-platform.c | 25 +++++++++++++++++++++++-

@@ -70,6 +70,7 @@ On the target system the **hw-management-bmc** Debian package installs this tree
 | *(maintain in repo per platform)* | usr/etc/HI189/**hw-management-bmc-network.conf** (→ **`/etc/hw-management-bmc-usb0.conf`**, drives **`usb0`** **`Address=`** in generated **`.network`**) |
 | *(SONiC BMC; not from OpenBMC)* | usr/etc/HI189/**hw-management-bmc-boot-complete.conf** (→ **`/etc/hw-management-bmc-boot-complete.conf`** at boot; thresholds for **`hw-management-bmc-boot-complete.sh`**) |
 | *(SONiC BMC; not from OpenBMC)* | usr/etc/HI189/**hw-management-bmc-wd-heartbeat.conf** (→ **`/etc/hw-management-bmc-wd-heartbeat.conf`** at boot; EID / interval / payload for **`hw-management-bmc-wd-heartbeat.sh`**) |
+| meta-ast2700/recipes-nvidia/bmc-post-boot-cfg/files/platform_configs/hid189/etc/hw-management-cfg/devtree.json (**`swb`**, **`port`** sections) | usr/etc/HI189/**hw-management-bmc-bom.json** (→ **`/etc/hw-management-bmc-bom.json`**; SMBIOS BOM alternatives for **`hw-management-bmc-devtree.sh`**: **`swb`**, **`platform`**, **`pwr`**, **`port`**). **`platform`**/**`pwr`** are maintained in repo. |
 | .../spc6-ast2700-a1/.../spc6-ast2700-a1-bmc/ (directory) | usr/etc/HI189/ |
 
 ---
@@ -105,6 +106,7 @@ On the target system the **hw-management-bmc** Debian package installs this tree
 | *(SONiC BMC; analogous to host **`usr/usr/bin/hw-management-generate-dump.sh`**) | usr/usr/bin/**hw-management-bmc-generate-dump.sh** — bundle: **`dmesg`**, **`/proc/interrupts`**, **`ifconfig`**, **`i2cdetect -y`** per non-mux bus (**`i2cdetect -l \| grep -v mux`**), CPLD (**`take_cpld_dump`**), **`systemctl`** (**`hw-management-bmc*`**), **`/var/run/hw-management`** (**`hw-management-bmc-show-reset-cause.sh`** → **`bmc/show-reset-cause`** (dump adds **`.txt`** under **`values/`**), then tree + values + **`hexdump -C`** on EEPROM) → **`/tmp/hw-mgmt-bmc-dump.tar.gz`**. |
 | *(SONiC BMC reset-cause exporter)* | usr/usr/bin/**hw-management-bmc-get-reset-cause.sh** — primary **`reset_pwr_cycle`** / **`reset_soft_reboot`** / **`reset_unknown`** under **`/var/run/hw-management/bmc/`** (v3 SRST/EXTRST+WDT+ABR; W1C-clear **exported snapshot bits only**); domains incl. **`reset_abr`**; raw **`raw_scu*`** at bmc root. |
 | *(SONiC BMC reset-cause viewer)* | usr/usr/bin/**hw-management-bmc-show-reset-cause.sh** — sections **`bmc`**, **`host`**, **`bmc-domain`**, **`bmc-raw`**; default all. |
+| .../bmc-post-boot-cfg/files/**hw-management-dpc-update.sh**, **hw-management-read-vr-model-version.sh**, **hw-management-vr-dpc-update.sh**, **hw-management-vr-dpc-infineon-update.sh**, **hw-management-vr-dpc-renesas-update.sh** | usr/usr/bin/ (same names) — VR DPC flashing tool, BMC only (**`README-hw-management-bmc-dpc-update.md`**). Imported verbatim from OpenBMC **`a6c2df84a40`**, then adapted: SPDX header, BusyBox **`crc32`** fallback in the Infineon updater. Deliberately not in **`copy-from-openbmc.sh`**: a re-copy would drop those changes, so re-sync by diffing against the OpenBMC files. Needs **`jq`** and **`i2c-tools`** (**`debian/control`**). |
 
 ---
 

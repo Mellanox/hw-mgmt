@@ -26,6 +26,7 @@ present; only the explicit <linux/kconfig.h> include and the matching
 addition moved to the new end of mctp-pcie-vdm.c, after
 EXPORT_SYMBOL_GPL(mctp_pcie_vdm_set_carrier).
 
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
 ---
  drivers/net/mctp/mctp-pcie-vdm.c | 3 +++

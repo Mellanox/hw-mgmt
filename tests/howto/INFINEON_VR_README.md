@@ -127,7 +127,7 @@ leave stale files if the config changes). Device captures go to **`-o`**
 |--------|----------|
 | `hw-management-vr-dpc-update-all.sh` | `flash -y -b <Bus> -a <Addr> -f <ConfigFile>` per `xdpe*` JSON entry |
 | `hw-management-dpc-update.sh` | Same from DPC package JSON; `--verify` / skip-identical compare package `[User Data]` targets vs `read-vr` |
-| `hw-management-read-vr-model-version.sh` | Post-flash model/revision for **xdpe1a2g7b** via PMBUS `0x9a`/`0x9b` (block read) |
+| `hw-management-read-vr-model-version.sh` | DPC model/revision for **xdpe1a2g7b** from USER_DATA_01/USER_DATA_00, PMBUS `0xb1`/`0xb0` (block read) |
 
 Infineon GUI `.txt`/`.mic` exports use CRLF line endings; parsers strip `\r`.
 Utilities (`grep`, `sed`, `head`, `tr`) are BusyBox-safe when the script runs

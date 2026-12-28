@@ -44,6 +44,10 @@ LOG_PREFIX="[DPC]"
 # Temp dir cleanup must be global: EXIT traps run after local vars go out of scope under `set -u`.
 DPC_TMPDIR=""
 
+# An MPS update that wrote registers but did not reach STORE_USER leaves a marker here.
+DPC_UNSAVED_DIR="${DPC_UNSAVED_DIR:-/var/lib/hw-management/dpc-unsaved}"
+export DPC_UNSAVED_DIR
+
 die() {
   echo "${LOG_PREFIX} ERROR: $*" >&2
   exit 1
@@ -313,6 +317,10 @@ dpc_eval_target_entry() {
 
   if [[ "$n_cur_model" == "$n_exp_model" && "$n_cur_rev" == "$n_exp_rev" ]]; then
     DPC_ENTRY_STATUS="UP_TO_DATE"
+    if [[ -f "$DPC_UNSAVED_DIR/${bus}-${addr,,}" ]]; then
+      DPC_ENTRY_STATUS="NEEDS_UPDATE"
+      info "Bus $bus addr $addr: an earlier update was written but not stored, storing it now"
+    fi
   else
     DPC_ENTRY_STATUS="NEEDS_UPDATE"
   fi
@@ -327,6 +335,12 @@ csv_expected_for_page_cmd() {
   local cmd_code="$3" # e.g. 0xbb
 
   local val_col
+  # The page comes from the package config; convert only a whole number, never evaluate other text.
+  if [[ "$page" =~ ^0[xX][0-9a-fA-F]+$ ]]; then
+    page=$((page))
+  elif [[ "$page" =~ ^[0-9]+$ ]]; then
+    page=$((10#$page))
+  fi
   case "$page" in
     0) val_col=6 ;;
     1) val_col=9 ;;
@@ -357,10 +371,9 @@ renesas_hex_expected_user_data() {
   local cmd="$2"
 
   awk -v wanted="$(echo "$cmd" | tr '[:upper:]' '[:lower:]')" '
-    function hb(c) {
-      if (c >= 97 && c <= 102) return c - 87
-      if (c >= 48 && c <= 57) return c - 48
-      return 0
+    function hb(c,   i) {
+      i = index("0123456789abcdef", c)
+      return (c != "" && i > 0) ? i - 1 : 0
     }
     function h2n(s) { return hb(substr(s, 1, 1)) * 16 + hb(substr(s, 2, 1)) }
     function word16(lo, hi) { return sprintf("0x%04x", h2n(lo) + h2n(hi) * 256) }

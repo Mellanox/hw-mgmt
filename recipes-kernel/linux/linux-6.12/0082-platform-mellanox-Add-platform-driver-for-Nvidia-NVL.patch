@@ -6,6 +6,14 @@ Subject: [PATCH] platform: mellanox: Add platform driver for Nvidia NVLink7
 
 Add host platform driver for Nvidia NVLink7 networking switches.
 
+The driver is matched through DMI. It creates the I2C mux client at the top
+of the host I2C tree, deferring the probe until the last host bus (bus 3)
+is registered so that the mux does not take its bus number, then registers
+nvsw-core with an I2C regmap and the watchdog, LED and register IO tables of
+the system, and enables the CPU power-off notification. Enable it with
+CONFIG_NVSW_HOST_NVL7.
+
+Upstream-Status: Inappropriate [downstream]
 Signed-off-by: Felix Radensky <fradensky@nvidia.com>
 ---
  drivers/platform/mellanox/Kconfig          |  10 +

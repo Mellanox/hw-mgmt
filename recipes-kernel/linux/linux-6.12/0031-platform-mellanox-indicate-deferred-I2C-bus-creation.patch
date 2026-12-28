@@ -13,6 +13,7 @@ Set the deferred bus parameter for the busbar powered flavour of the
 system too, and fix the main mux error message, which printed the bus
 number of the CPLD device instead of the one of the main mux.
 
+Upstream-Status: Pending
 Signed-off-by: Michael Shych <michaelsh@nvidia.com>
 ---
  drivers/platform/mellanox/nvsw-sn2201.c | 4 +++-

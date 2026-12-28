@@ -17,6 +17,7 @@ Key changes:
 System class: VMOD0010
 System SKU: HI184, HI198
 
+Upstream-Status: Inappropriate [downstream]
 Reviewed-by: Vadim Pasternak vadimp@mellanox.com
 
 Signed-off-by: Oleksandr Shamray <oleksandrs@nvidia.com>

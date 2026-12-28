@@ -121,7 +121,7 @@ diff --git a/drivers/platform/mellanox/nvsw-host-spc6.c b/drivers/platform/mella
 index 7458f62bf8f1..fbdbb2ac68ef 100644
 --- a/drivers/platform/mellanox/nvsw-host-spc6.c
 +++ b/drivers/platform/mellanox/nvsw-host-spc6.c
-@@ -1443,6 +1443,7 @@ static int nvsw_host_probe(struct platform_device *pdev)
+@@ -1437,6 +1437,7 @@ static int nvsw_host_probe(struct platform_device *pdev)
  	nvsw_core->regio_data = nvsw_regs_io_data;
  	nvsw_core->led_data = nvsw_led_data;
  	nvsw_core->fan_data = nvsw_fan_data;

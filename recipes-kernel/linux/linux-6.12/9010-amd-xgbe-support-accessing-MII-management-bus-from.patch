@@ -3,6 +3,15 @@ From: Sunil Uttarwar <Sunilprakashrao.uttarwar@amd.com>
 Date: Mon, 17 Aug 2020 16:24:21 +0530
 Subject: [PATCH] amd-xgbe: Support accessing MII management bus from userspace
 
+Forward the ioctl commands that xgbe_ioctl() does not handle itself to the
+attached PHY with phy_mii_ioctl(), so that the MII management bus can be
+accessed from user space; they used to fail with -EOPNOTSUPP. Keep the PHY
+in a new phydev member of struct xgbe_prv_data, set when the PHY device is
+found and cleared when it is freed, and return -ENODEV when none is
+attached.
+
+Upstream-Status: Inappropriate [downstream]
+Signed-off-by: Sunil Uttarwar <Sunilprakashrao.uttarwar@amd.com>
 ---
  drivers/net/ethernet/amd/xgbe/xgbe-drv.c    | 2 +-
  drivers/net/ethernet/amd/xgbe/xgbe-phy-v2.c | 1 +
