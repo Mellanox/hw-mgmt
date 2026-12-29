@@ -1,13 +1,43 @@
 # User Manual Changelog
 
 **Document:** Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md  
-**Last Updated:** December 21, 2026
+**Last Updated:** December 29, 2026
 
 ---
 
 ## Change History
 
 Section links in Rev. 3.2.6 and later point to the manual heading. Entries from Rev. 3.2.5 and earlier keep the section numbers that the manual used when they were written. The manual no longer numbers its headings.
+
+### Rev. 3.2.18 - December 29, 2026
+
+#### Added: CPU power cycle, new platforms, BMC reset cause and part number, PSU firmware models
+
+**Affected platforms:** N7200_LD (HI194), SN6200_LD (HI195), SN6600 (HI186), N6100_LD (HI180), the N51XX_LD family, HI159 and HI179 (`cpu_pwr_cycle`), and HI189 (BMC nodes).
+
+**User manual updates:**
+
+| Area | Change |
+|------|--------|
+| [CPU Power Cycle](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#cpu-power-cycle) | New `system/cpu_pwr_cycle` entry |
+| [Watchdog (mlx-wdt)](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#watchdog-mlx-wdt) | The main watchdog uses the CPU power cycle action on the N51XX_LD family, HI159, N6100_LD (HI180) and N7200_LD (HI194). XDR systems keep the reset action |
+| [CPU Power off Ready](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#cpu-power-off-ready), [Shutdown Unlock](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#shutdown-unlock) | The host driver sets `cpu_power_off_ready` itself on a power off on the SPC6 and NVL6 systems, N7200_LD (HI194) and SN6200_LD (HI195). `shutdown_unlock` does not exist on the nvsw-host-spc6 systems or on N7200_LD |
+| [Graceful Power Off Event](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#graceful-power-off-event), [CPU Shut Down Request](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#cpu-shut-down-request), [Get ASIC Health](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#get-asic-health) | N7200_LD (HI194) added to all three; SN6200_LD (HI195) added to CPU Shut Down Request. HI194 is initialized on hardware, so it is removed from the SimX-only list in the introduction, and HI201 (N8100_LD) is added to that list |
+| [Number of Cable Cartridges](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#number-of-cable-cartridges), [Leakage Sensor](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#leakage-sensor), PDB hot-swap scale | SN6200_LD (HI195) added. Cable cartridge parsed data file is `cable_cartridge<index>_data` on SN6200_LD. N51XX_LD leakage sensors added |
+| [ASIC PG Failure](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#asic-pg-failure) | Corrects Rev. 3.2.17: SN6200_LD (HI195) is an SPC6 system and creates `system/asic_pg_fail`. The attribute does not exist on SN6600, SN6600_LD, SN6800_LD and SN6810_LD |
+| [Primary BMC reset cause](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#primary-bmc-reset-cause) | New `bmc/reset_watchdog`. Row descriptions follow the v3 exporter |
+| [BMC reset domain detail](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#bmc-reset-domain-detail), [Raw SCU reset event logs](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#raw-scu-reset-event-logs) | Added `reset_abr`, `reset_kernel_reboot`, `reset_kernel_panic`, `reset_kernel_emergency`, `reset_wdt_expired`, `raw_scu0_reset_event_log1` and `raw_wdt_last_restart` |
+| [System part number (BMC)](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#system-part-number-bmc) | New `config/pn` entry |
+| [Host Feature Get and Set Command](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#host-feature-get-and-set-command) | New entry for `hw_management_feature.py` |
+| SB-TSI | The BMC binds `sbtsi` only while the host is powered on (introduction table, host CPU temperature entries, Drivers) |
+| [Get Secondary FW version of PSU](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#get-secondary-fw-version-of-psu), [Get Primary FW version of PSU](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#get-primary-fw-version-of-psu) | Murata 1500/2000/2500, Delta 550/2000/2700/3000 and Acbel 460/1100/2000 report a version |
+| [TC v2.5](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#tc-v25) | SN6600 (HI186) added to the platform table |
+| Management PHY Reset, Management PHY Recovery Helper | Release version filled in (V.7.0070.2930) |
+| [mp2975](Chassis_Management_for_NVIDIA_Switch_Systems_with_Sysfs_rev.3.2.md#mp2975) | Fault limit behavior |
+
+**Validation source:** `mlx-platform` and `nvsw-host-nvl6` register tables (`cpu_pwr_cycle`), `nvsw_core` power off handler, `nvsw_host_spc6_regs_io_data`, `n7xxxld_specific()` and `sn62xxld_specific()` in `usr/usr/bin/hw-management.sh`, `PLATFORM_CONFIG` in `usr/usr/bin/hw_management_platform_config.py`, `usr/usr/bin/hw-management-chassis-events.sh`, `usr/usr/bin/hw-management-thermal-events.sh`, `usr/usr/bin/hw_management_feature.py`, `usr/etc/hw-management-thermal/tc_config_sn6600.json`, `bmc/usr/usr/bin/hw-management-bmc-get-reset-cause.sh`, `bmc/usr/usr/bin/hw-management-bmc-ready-common.sh`, `bmc/usr/usr/bin/hw-management-bmc-host-i2c-devices.sh`, and the `mp2975` hwmon patch.
+
+---
 
 ### Rev. 3.2.17 - December 21, 2026
 
