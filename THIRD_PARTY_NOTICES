@@ -7,6 +7,7 @@ repository is licensed as described in the LICENSE file.
 Copyright Renesas Electronics Corporation - BSD 3-clause License
 
 Applies to: usr/usr/bin/hw-management-vr-dpc-renesas-update.sh
+            bmc/usr/usr/bin/hw-management-vr-dpc-renesas-update.sh
 
 License Text(http://spdx.org/licenses/BSD-3-Clause)
 

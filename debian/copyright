@@ -7,6 +7,7 @@ Copyright: Copyright (c) 2018-2026 NVIDIA CORPORATION & AFFILIATES. All rights r
 License: GPL-2.0-only or BSD-3-Clause
 
 Files: usr/usr/bin/hw-management-vr-dpc-renesas-update.sh
+       bmc/usr/usr/bin/hw-management-vr-dpc-renesas-update.sh
 Copyright: Copyright 2026, Renesas Electronics Corporation and/or its affiliates
 License: BSD-3-Clause
 
