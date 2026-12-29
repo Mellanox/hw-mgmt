@@ -85,6 +85,7 @@ install -m 0644 usr/etc/hw-management-sensors/msn4800_sensors.conf  $RPM_BUILD_R
 install -m 0644 usr/etc/hw-management-sensors/p2317_sensors.conf  $RPM_BUILD_ROOT/etc/hw-management-sensors/p2317_sensors.conf
 install -m 0644 usr/etc/hw-management-sensors/p4697_sensors.conf  $RPM_BUILD_ROOT/etc/hw-management-sensors/p4697_sensors.conf
 install -m 0644 usr/etc/hw-management-sensors/sn2201_sensors.conf  $RPM_BUILD_ROOT/etc/hw-management-sensors/sn2201_sensors.conf
+install -m 0644 usr/etc/hw-management-sensors/sn2201_busbar_ld_sensors.conf  $RPM_BUILD_ROOT/etc/hw-management-sensors/sn2201_busbar_ld_sensors.conf
 install -m 0644 usr/etc/hw-management-sensors/mqm9510_sensors.conf  $RPM_BUILD_ROOT/etc/hw-management-sensors/mqm9510_sensors.conf
 install -m 0644 usr/etc/hw-management-sensors/mqm9520_sensors.conf  $RPM_BUILD_ROOT/etc/hw-management-sensors/mqm9520_sensors.conf
 install -m 0644 usr/etc/hw-management-sensors/msn3700_A1_sensors.conf  $RPM_BUILD_ROOT/etc/hw-management-sensors/msn3700_A1_sensors.conf
@@ -188,6 +189,7 @@ chmod 0644 $RPM_BUILD_ROOT/usr/share/man/man8/hw-management.service.8.gz
 %config %attr(0644, root, root) "/etc/hw-management-sensors/p2317_sensors.conf"
 %config %attr(0644, root, root) "/etc/hw-management-sensors/p4697_sensors.conf"
 %config %attr(0755, root, root) "/etc/hw-management-sensors/sn2201_sensors.conf"
+%config %attr(0644, root, root) "/etc/hw-management-sensors/sn2201_busbar_ld_sensors.conf"
 %config %attr(0755, root, root) "/etc/hw-management-sensors/mqm9510_sensors.conf"
 %config %attr(0755, root, root) "/etc/hw-management-sensors/mqm9520_sensors.conf"
 %config %attr(0755, root, root) "/etc/hw-management-sensors/msn3700_A1_sensors.conf"
