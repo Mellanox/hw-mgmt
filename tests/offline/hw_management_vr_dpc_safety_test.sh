@@ -150,6 +150,7 @@ reg=${args[2]}; val=${args[3]-}
 st="$STATE"; mkdir -p "$st"
 echo "$reg ${val:-STORE}" >> "$st/calls"
 if (( reg == 0 )); then echo "$val" > "$st/page"; exit 0; fi
+[[ -n "${FAIL_WP_RESTORE:-}" ]] && (( reg == 0x10 )) && [[ "$val" != 0x00 ]] && exit 1
 if [[ -z "$val" ]]; then
 	[[ -n "${FAIL_STORE:-}" ]] && exit 1
 	exit 0
@@ -183,7 +184,7 @@ printf 'WP_VAL=0x00\n' >"$WORK/mps.conf"
 
 # run_mps [crc_file]: without a CRC file the updater goes straight to the register compare.
 run_mps() {
-	(cd "$WORK" && PATH="$WORK/bin:$PATH" STATE="$WORK/state" FAIL_STORE="${FAIL_STORE:-}" FAIL_WP_READ="${FAIL_WP_READ:-}" \
+	(cd "$WORK" && PATH="$WORK/bin:$PATH" STATE="$WORK/state" FAIL_STORE="${FAIL_STORE:-}" FAIL_WP_READ="${FAIL_WP_READ:-}" FAIL_WP_RESTORE="${FAIL_WP_RESTORE:-}" \
 		config_path="$WORK/cfg" DPC_I2C_DEV_DIR="$WORK/sys" DPC_UNSAVED_DIR="${UNSAVED_OVERRIDE:-$WORK/unsaved}" \
 		bash "$MPS" 28 mp2975 0 "$WORK/pkg.csv" "${1-}" "$WORK/mps.conf" >"$WORK/mps.out" 2>&1)
 	echo $?
@@ -247,6 +248,12 @@ for crc in "" "$WORK/pkg.crc"; do
 	check "MPS with an unreadable WRITE_PROTECT ($mode): nothing written or stored" "0 0 0" "$wp_writes $reg_writes $stores"
 	[[ ! -e "$WORK/unsaved/28-0x66" ]] && ok "MPS ($mode): no marker when nothing was written" || fail "MPS ($mode): marker left although nothing was written"
 done
+
+# WRITE_PROTECT cannot be put back: the registers are stored, but the run must not exit 0.
+new_state; echo 0x20 >"$WORK/state/p0_16"
+check "MPS with a failing WRITE_PROTECT restore: rc" "1" "$(FAIL_WP_RESTORE=1 run_mps)"
+store=$(awk '$2 == "STORE" {print NR; exit}' "$WORK/state/calls")
+[[ -n "$store" ]] && ok "MPS: registers stored before the failed restore" || fail "MPS: no store before the failed restore"
 
 # The mocked flashes count in the test directory only.
 [[ -s "$WORK/cfg/vr_updated_counter" ]] && ok "MPS: update counter written under the test directory" \

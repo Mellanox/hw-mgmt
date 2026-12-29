@@ -207,6 +207,7 @@ reg=${args[2]}; val=${args[3]-}
 st="$STATE"; mkdir -p "$st"
 echo "$reg ${val:-STORE}" >> "$st/calls"
 if (( reg == 0 )); then echo "$val" > "$st/page"; exit 0; fi
+[[ -n "${FAIL_WP_RESTORE:-}" ]] && (( reg == 0x10 )) && [[ "$val" != 0x00 ]] && exit 1
 if [[ -z "$val" ]]; then
 	[[ -n "${FAIL_STORE:-}" ]] && exit 1
 	exit 0
@@ -236,7 +237,7 @@ echo 1 >"$WORK/bus_ctrl"; echo 1 >"$WORK/pwr_down"
 : >"$WORK/hw-management-helpers.sh"
 run_mps() {
 	cd "$WORK" || return
-	PATH="$WORK/bin:$PATH" STATE="$WORK/state" FAIL_STORE="${FAIL_STORE:-}" FAIL_WP_READ="${FAIL_WP_READ:-}" config_path="$WORK/cfg" DPC_I2C_DEV_DIR="$WORK/sys" \
+	PATH="$WORK/bin:$PATH" STATE="$WORK/state" FAIL_STORE="${FAIL_STORE:-}" FAIL_WP_READ="${FAIL_WP_READ:-}" FAIL_WP_RESTORE="${FAIL_WP_RESTORE:-}" config_path="$WORK/cfg" DPC_I2C_DEV_DIR="$WORK/sys" \
 		DPC_BMC_TO_CPU_CTRL="$WORK/bus_ctrl" DPC_PWR_DOWN_FILE="$WORK/pwr_down" DPC_UNSAVED_DIR="${UNSAVED_OVERRIDE:-$WORK/unsaved}" \
 		bash "$MPS" 28 mp29816 0 "$FIX/pkg_15col.csv" "$FIX/crc_bare" "$WORK/mps.conf" >"$WORK/mps.out" 2>&1
 	echo $?
@@ -279,6 +280,12 @@ wp_writes=$(awk '$1 == "0x10" {n++} END {print n+0}' "$WORK/state/calls")
 reg_writes=$(awk '$1 != "0x00" && $1 != "0x10" && $1 != "0x03" {n++} END {print n+0}' "$WORK/state/calls")
 check "MPS with an unreadable WRITE_PROTECT: nothing written" "0 0" "$wp_writes $reg_writes"
 [[ ! -e "$WORK/unsaved/28-0x66" ]] && ok "MPS: no marker when nothing was written" || fail "MPS: marker left although nothing was written"
+
+# WRITE_PROTECT cannot be put back: the registers are stored, but the run must not exit 0.
+rm -rf "$WORK/state" "$WORK/unsaved"/*; mkdir -p "$WORK/state"; echo 0 >"$WORK/state/page"; echo 0x20 >"$WORK/state/p0_16"
+check "MPS with a failing WRITE_PROTECT restore: rc" "1" "$(FAIL_WP_RESTORE=1 run_mps)"
+grep -q 'failed to restore WRITE_PROTECT 0x20' "$WORK/mps.out" && ok "MPS: failed WRITE_PROTECT restore is logged" \
+	|| fail "MPS: no restore error in the log: $(tail -n 2 "$WORK/mps.out")"
 
 # No marker, no write: a failed store could not be recovered.
 rm -rf "$WORK/state"; mkdir -p "$WORK/state"; echo 0 >"$WORK/state/page"
