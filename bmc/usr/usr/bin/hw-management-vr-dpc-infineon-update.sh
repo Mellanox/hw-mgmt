@@ -1702,7 +1702,6 @@ bytes_to_little_endian_dwords() {
 }
 
 # Populate SCPAD_HEX_ADDR once via 0x2e; reuse on subsequent scratchpad ops in the same process.
-# Falls back to MFR_SPECIFIC_00 (0xD0) when the controller does not support/return 0x2e.
 ensure_scpad_hex_addr() {
     if [ -n "$SCPAD_HEX_ADDR" ]; then
         return 0
@@ -1712,9 +1711,7 @@ ensure_scpad_hex_addr() {
     local addr
     addr=$(echo "$scpad_full" | head -n1)
     if [ -z "$addr" ]; then
-        log_warn "Scratchpad address not available via 0x2e; using default $MFR_SPECIFIC_00"
-        SCPAD_HEX_ADDR="$MFR_SPECIFIC_00"
-        return 0
+        return 1
     fi
     SCPAD_HEX_ADDR="$addr"
     return 0

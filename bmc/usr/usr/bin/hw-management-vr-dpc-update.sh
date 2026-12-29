@@ -668,8 +668,14 @@ validate_crc()
 
 	for i in 0 1; do
 		[[ -n "${CRC_EXP[$i]}" ]] || continue
-		[[ -n "${CRC_READ[$i]}" ]] || continue
+		# No multi-configuration CRC register on this part: nothing to compare.
+		[[ $i -eq 1 && -z "$MFR_CRC_MULTI_CONFIG" ]] && continue
 		compared=$((compared + 1))
+		if [[ -z "${CRC_READ[$i]}" ]]; then
+			log_info "CRC mismatch - ${crc_names[$i]}: device value not read"
+			mismatch_found=true
+			continue
+		fi
 		exp_hex="0x${CRC_EXP[$i]}"
 		exp_n="$(hex_word_to_int "$exp_hex")" || {
 			log_info "CRC mismatch - ${crc_names[$i]}: invalid expected '${CRC_EXP[$i]}'"

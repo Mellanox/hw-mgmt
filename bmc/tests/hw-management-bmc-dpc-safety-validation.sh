@@ -382,6 +382,30 @@ check "Renesas without -R skips an identical device" "0" "$(FORCE_FLASH=0 REFLAS
 grep -q 'FORCE_FLASH:-0}" -eq 1' "$REN" && ! grep -q 'REFLASH:-0}" -eq 1 \]; then' "$REN" && ok "Renesas -R does not override the file and NVM checks" \
 	|| fail "Renesas -R is used outside the identical-configuration skip"
 
+# ── MPS: a CRC that was not read is not a match ──────────────────────────────
+
+{
+	echo 'log_info() { :; }; error_exit() { exit 2; }; sleep() { :; }'
+	echo 'parse_crc_file() { CRC_EXP=(96ca 1234); CRC_EXP_COUNT=2; }'
+	echo 'read_crc_from_device() { CRC_READ=(0x96ca "$MULTI_READ"); }'
+	extract_fn "$MPS" hex_word_to_int validate_crc
+	echo 'validate_crc; echo "rc=$?"'
+} >"$WORK/crcfn.sh"
+check "MPS: both CRCs match" "rc=0" "$(MFR_CRC_MULTI_CONFIG=0xad MULTI_READ=0x1234 bash "$WORK/crcfn.sh")"
+check "MPS: multi CRC not read is a mismatch" "rc=1" "$(MFR_CRC_MULTI_CONFIG=0xad MULTI_READ= bash "$WORK/crcfn.sh")"
+check "MPS: part without a multi CRC register compares the normal CRC only" "rc=0" "$(MFR_CRC_MULTI_CONFIG= MULTI_READ= bash "$WORK/crcfn.sh")"
+
+# ── Infineon: no scratchpad write without the scratchpad address ─────────────
+
+{
+	echo 'I2C_BUS=1; DEVICE_ADDR=0x40; SCPAD_HEX_ADDR='
+	echo 'get_scratchpad_address() { [ -n "$SCPAD" ] && echo "$SCPAD"; }'
+	extract_fn "$INF" ensure_scpad_hex_addr
+	echo 'ensure_scpad_hex_addr; echo "rc=$? addr=$SCPAD_HEX_ADDR"'
+} >"$WORK/scpadfn.sh"
+check "Infineon: scratchpad address taken from the controller" "rc=0 addr=0x2005e000" "$(SCPAD=0x2005e000 bash "$WORK/scpadfn.sh")"
+check "Infineon: failed scratchpad address query gives no write target" "rc=1 addr=" "$(SCPAD= bash "$WORK/scpadfn.sh")"
+
 # ── MPS: the restore trap is set before the unlock ───────────────────────────
 
 trap_line=$(grep -n '^	trap restore_write_protect EXIT$' "$MPS" | cut -d: -f1)
