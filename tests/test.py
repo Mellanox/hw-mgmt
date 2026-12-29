@@ -682,6 +682,11 @@ class TestRunner:
                 'cwd': self.tests_dir
             },
             {
+                'name': 'Pytest: Virtual EEPROM CRC-32 (Bug 5517197)',
+                'cmd': [sys.executable, '-m', 'pytest', 'offline/test_hw_management_virtual_eeprom_crc.py', '--tb=short'],
+                'cwd': self.tests_dir
+            },
+            {
                 'name': 'Pytest: Python Syntax',
                 'cmd': [sys.executable, '-m', 'pytest', 'offline/test_python_syntax.py', '--tb=short'],
                 'cwd': self.tests_dir
