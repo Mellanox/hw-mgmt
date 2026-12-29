@@ -50,7 +50,10 @@ for s in "${DPC_SCRIPTS[@]}"; do
 	else
 		fail "$s: bash -n: $(head -n1 "$WORK/syntax.err")"
 	fi
-	if grep -q '^# SPDX-License-Identifier: GPL-2.0-only OR BSD-3-Clause$' "$f"; then
+	spdx='GPL-2.0-only OR BSD-3-Clause'
+	# The Renesas updater is derived from the Renesas script and keeps its license.
+	[[ "$s" == hw-management-vr-dpc-renesas-update.sh ]] && spdx='BSD-3-Clause'
+	if grep -q "^# SPDX-License-Identifier: $spdx\$" "$f"; then
 		ok "$s: SPDX license identifier"
 	else
 		fail "$s: SPDX license identifier missing"
