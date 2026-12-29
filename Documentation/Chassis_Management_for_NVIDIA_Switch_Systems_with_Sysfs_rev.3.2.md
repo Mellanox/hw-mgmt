@@ -1,10 +1,24 @@
 # What changed in this revision
 
-Rev. 3.2.17, December 2026. Revisions through 3.2.16 are in the
+Rev. 3.2.18, December 2026. Revisions through 3.2.17 are in the
 [user manual changelog](CHANGELOG_User_Manual.md).
 
-- [ASIC PG Failure](#asic-pg-failure): `system/asic_pg_fail` is no longer created on SN6600, so it
-  does not exist on any SPC6 system (SN6600, SN6600_LD, SN6800_LD and SN6810_LD).
+- [CPU Power Cycle](#cpu-power-cycle): new `system/cpu_pwr_cycle`. The main watchdog action on
+  some systems is now a CPU power cycle ([Watchdog (mlx-wdt)](#watchdog-mlx-wdt)).
+- N7200_LD (HI194): added to the platform lists of the graceful power off, CPU shut down request and
+  ASIC health entries. SN6200_LD (HI195): added to the CPU shut down request, cable cartridge, leakage
+  and `pdb_hotswap_scale` entries.
+- [Primary BMC reset cause](#primary-bmc-reset-cause): new `bmc/reset_watchdog`. The
+  [BMC reset domain detail](#bmc-reset-domain-detail) and
+  [Raw SCU reset event logs](#raw-scu-reset-event-logs) list the kernel restart reason files.
+- [System part number (BMC)](#system-part-number-bmc) and
+  [Host Feature Get and Set Command](#host-feature-get-and-set-command): new.
+- [Read host CPU temperature (BMC stack)](#read-host-cpu-temperature-bmc-stack): the BMC binds `sbtsi` only while the
+  host is powered on.
+- [Get Secondary FW version of PSU](#get-secondary-fw-version-of-psu) and
+  [Get Primary FW version of PSU](#get-primary-fw-version-of-psu): the PSU models that report a
+  version.
+- [TC v2.5](#tc-v25): SN6600 (HI186) added to the platform table.
 
 # Introduction
 
@@ -61,11 +75,11 @@ they do **not** share the same `/usr/bin` install tree on a single root filesyst
 
 **BMC stack — HI189 reference (`hw-management-bmc-events.sh`, validated against
 `bmc/usr/etc/HI189/5-hw-management-bmc-events.rules` and
-`hw-management-bmc-early-i2c-devices.json`):**
+`hw-management-bmc-early-i2c-devices.json` and `hw-management-bmc-host-i2c-devices.json`):**
 
 | `$bsp_path` subtree | Symlinks / behaviour | Peripheral (I2C / driver) | Stack |
 |--------------------|----------------------|---------------------------|-------|
-| `thermal/cpu_temp_input`, `cpu_temp`, `cpu_min` | Host **CPU** temperature via BMC-side I2C | bus 15 / `0x4c`, **sbtsi** | BMC |
+| `thermal/cpu_temp_input`, `cpu_temp`, `cpu_min` | Host **CPU** temperature via BMC-side I2C | bus 15 / `0x4c`, **sbtsi** (bound only while the host is powered on) | BMC |
 | `thermal/bmc_temp_input`, `bmc_temp` | **BMC board** ambient (`bmc_min` not created — **lm75** has no `temp1_min`) | bus 4 / `0x48`, **lm75** | BMC |
 | `eeprom/eeprom_system` | System VPD EEPROM | bus 5 / `0x51`, **24c512** | BMC |
 | `eeprom/eeprom_bmc` | BMC FRU EEPROM | bus 4 / `0x50`, **24c02** | BMC |
@@ -89,9 +103,11 @@ Example layouts: **`bmc/examples/hw-management-bmc-thermal-sysfs.txt`** (deliver
 Do not assume host ASIC/PSU/fan thermal nodes exist on the BMC image, or that BMC `cpu_temp_*`
 nodes exist on the CPU image — check `$bsp_path` on the target root filesystem.
 
-**Virtual / SimX platforms (no production sysfs tree in repo):** HI194 (N7200_LD), HI199 (N7300_LD), HI200 (N7400_LD) and other SimX
+**Virtual / SimX platforms (no production sysfs tree in repo):** HI199 (N7300_LD), HI200 (N7400_LD), HI201 (N8100_LD) and other SimX
 SKUs may exit early from `hw-management-ready.sh` with mock values only (`check_simx` paths in
-`hw-management.sh`). Do not use these for production attribute validation.
+`hw-management.sh`). Do not use these for production attribute validation. HI194 (N7200_LD) is
+initialized on hardware by `n7xxxld_specific()` in `hw-management.sh` (board type `VMOD0026`) and
+exits early only on SimX.
 
 ## Hierarchy and Structure
 
@@ -723,7 +739,7 @@ Description & \multicolumn{3}{p{0.735\linewidth}}{Get the number of leakage sens
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Status, Integer: 1-8} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{RO} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{3.0} \\
-Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\texttt{\small cat \$bsp\_path/config/leakage\_counter}\newline Note: On SN6600\_LD (SKU HI193), \texttt{\small sn66xxld\_specific()} in \texttt{\small hw-management.sh} sets \texttt{\small leakage\_count} to \textbf{2}, which becomes \texttt{\small config/leakage\_counter}. The same script initializes \texttt{\small events/leakage1} and \texttt{\small events/leakage2} only. Additional \texttt{\small system/leakage\textless{}N\textgreater{}} symlinks (for example \texttt{\small leakage3} through \texttt{\small leakage5} in the validated tree) can appear when mlxreg-io exposes those hwmon attributes; \texttt{\small hw-management-thermal-events.sh} links each present \texttt{\small leakageN} up to its \texttt{\small max\_leakage} limit (\textbf{8}). Consumers should treat \texttt{\small leakage\_counter} as the supported event and policy count unless platform documentation states otherwise.} \\
+Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\texttt{\small cat \$bsp\_path/config/leakage\_counter}\newline Note: On SN6600\_LD (SKU HI193), \texttt{\small sn66xx\_specific()} in \texttt{\small hw-management.sh} sets \texttt{\small leakage\_count} to \textbf{2}, which becomes \texttt{\small config/leakage\_counter}. The same script initializes \texttt{\small events/leakage1} and \texttt{\small events/leakage2} only. Additional \texttt{\small system/leakage\textless{}N\textgreater{}} symlinks (for example \texttt{\small leakage3} through \texttt{\small leakage5} in the validated tree) can appear when mlxreg-io exposes those hwmon attributes; \texttt{\small hw-management-thermal-events.sh} links each present \texttt{\small leakageN} up to its \texttt{\small max\_leakage} limit (\textbf{8}). Consumers should treat \texttt{\small leakage\_counter} as the supported event and policy count unless platform documentation states otherwise.} \\
 \bottomrule
 \end{tabular}
 \end{minipage}
@@ -739,7 +755,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\tex
 \toprule
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/config/cartridge\_counter}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Get the number of cable cartridges in the system. Cable cartridges are used in liquid-cooled multi-ASIC systems for connecting external cables.\newline Note: This attribute is primarily for liquid-cooled systems with cable cartridges (N61XX\_LD family: N6100\_LD). N6100\_LD has 4 cable cartridges (\texttt{\small config/cartridge\_counter} = 4).} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Get the number of cable cartridges in the system. Cable cartridges are used in liquid-cooled multi-ASIC systems for connecting external cables.\newline Note: This attribute is primarily for liquid-cooled systems with cable cartridges (N61XX\_LD family: N6100\_LD). N6100\_LD has 4 cable cartridges (\texttt{\small config/cartridge\_counter} = 4). SN6200\_LD (HI195) also has 4 cable cartridges (\texttt{\small config/cartridge\_counter} = 4).} \\
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Count, Integer: 0-X (number of cartridges)} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0060.1000} \\
@@ -1428,8 +1444,8 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\tex
 Stack & \multicolumn{3}{p{0.735\linewidth}}{Host} \\
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/config/pdb\_hotswap\_scale}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{LM5066I PDB hot-swap input power and current scaling factor. Written by \texttt{\small sn66xxld\_specific()} in \texttt{\small hw-management.sh} for SN6600\_LD (SKU HI193). The same value is symlinked under each lm5066i PDB hotswap environment node as \texttt{\small *\_power1\_scale} and \texttt{\small *\_curr1\_scale} (see \hyperref[environment-control]{Environment Control}). lm-sensors applies the same factor via \texttt{\small compute} rules in \texttt{\small usr/etc/hw-management-sensors/sn66xxld\_sensors.conf}.} \\
-Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Scale, Float: \textbf{5.333} on SN6600\_LD (validated in \texttt{\small hw-management.sh})} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{LM5066I PDB hot-swap input power and current scaling factor. Written by \texttt{\small sn66xx\_specific()} in \texttt{\small hw-management.sh} for SN6600\_LD (SKU HI193), by \texttt{\small sn68xxld\_specific()} for SN6810\_LD and SN6800\_LD, and by \texttt{\small sn62xxld\_specific()} for SN6200\_LD (SKU HI195). The same value is symlinked under each lm5066i PDB hotswap environment node as \texttt{\small *\_power1\_scale} and \texttt{\small *\_curr1\_scale} (see \hyperref[environment-control]{Environment Control}). lm-sensors applies the same factor via \texttt{\small compute} rules in \texttt{\small usr/etc/hw-management-sensors/sn66xxld\_sensors.conf}, \texttt{\small sn68xxld\_sensors.conf} and \texttt{\small sn62xx\_ld\_sensors.conf}.} \\
+Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Scale, Float: \textbf{5.333} on SN6600\_LD, SN6810\_LD and SN6800\_LD; \textbf{4.5} on SN6200\_LD (validated in \texttt{\small hw-management.sh})} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0070.1000} \\
 Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\texttt{\small cat \$bsp\_path/config/pdb\_hotswap\_scale}} \\
@@ -1483,6 +1499,26 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Chec
 
 ```{=latex}
 \Needspace{0.35\textheight}
+```
+
+### Host Feature Get and Set Command
+
+```{=latex}
+\begin{minipage}{\linewidth}
+\small
+\begin{tabular}{@{}>{\bfseries}p{0.20\linewidth} p{0.245\linewidth} p{0.245\linewidth} p{0.245\linewidth}@{}}
+\toprule
+Command & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small hw\_management\_feature.py --get \textless{}feature\textgreater{}}\newline \texttt{\small hw\_management\_feature.py --set \textless{}feature\textgreater{} \textless{}value\textgreater{}}} \\
+\midrule
+Description & \multicolumn{3}{p{0.735\linewidth}}{Read or change a hw-management feature flag. The flags are stored in \texttt{\small /etc/hw-management/hw\_management\_features.json} and persist across restarts. \texttt{\small --get} prints \texttt{\small True} or \texttt{\small False}. Without a feature name, \texttt{\small --get} and \texttt{\small --set} list the features they accept.} \\
+Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\texttt{\small is\_usb0\_managed\_by\_nos}: whether the NOS manages the usb0 interface. The host skips \texttt{\small ifup} for usb0 only when the value is True and \texttt{\small /etc/bmc-network-sonic.conf} or \texttt{\small /etc/bmc-usb-network.conf} exists. \texttt{\small is\_redfish\_disabled}: whether Redfish is disabled on the host. When no value is stored, both default to True on a SONiC host and to False otherwise, and the first \texttt{\small --get} stores that default. \texttt{\small hw-management-bmc-login.sh} also reads \texttt{\small is\_redfish\_disabled}.\newline \textless{}value\textgreater{}: yes, true, t, y, 1, no, false, f, n or 0, in any letter case.} \\
+Exit codes & \multicolumn{3}{p{0.735\linewidth}}{0: success.\newline 1: failure (unknown feature, \texttt{\small --set} without exactly one value, invalid value, the database lock is not taken in time, the database cannot be loaded, or for \texttt{\small --set} cannot be saved).\newline 2: command-line usage error (no \texttt{\small --get} or \texttt{\small --set}, or both given together).} \\
+Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0070.2930} \\
+Example & \multicolumn{3}{p{0.735\linewidth}}{Disable Redfish on the host: \texttt{\small hw\_management\_feature.py --set is\_redfish\_disabled true}. The \texttt{\small hw-management-peripheral-updater} service reads the flag once at start, so restart that service for the change to take effect.} \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\vspace{3mm}
 ```
 
 ## BIOS Control
@@ -1622,7 +1658,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Get 
 \toprule
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/eeprom/cable\_cartridge\textless{}index\textgreater{}\_eeprom}\newline \texttt{\small \$bsp\_path/eeprom/cable\_cartridge\textless{}index\textgreater{}\_eeprom\_data}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Read cable cartridge EEPROM raw data or parsed data. Cable cartridges are used in liquid-cooled multi-ASIC systems for connecting external cables.\newline Note: This attribute is for systems with cable cartridges (N61XX\_LD family: N6100\_LD). N6100\_LD has 4 cable cartridges (index 1-4) on I2C buses 68, 69, 70, 71.} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Read cable cartridge EEPROM raw data or parsed data. Cable cartridges are used in liquid-cooled multi-ASIC systems for connecting external cables.\newline Note: This attribute is for systems with cable cartridges (N61XX\_LD family: N6100\_LD). N6100\_LD has 4 cable cartridges (index 1-4) on I2C buses 68, 69, 70, 71. SN6200\_LD (HI195) has 4 cable cartridges (index 1-4) on I2C buses 35, 36, 37, 38. On SN6200\_LD the parsed data file is \texttt{\small eeprom/cable\_cartridge\textless{}index\textgreater{}\_data}, not \texttt{\small \_eeprom\_data}.} \\
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{index, Integer: 1-4 (N6100\_LD); EEPROM data, Binary/String: Raw or parsed EEPROM content} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0060.1000} \\
@@ -1889,7 +1925,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Get 
 Stack & \multicolumn{3}{p{0.735\linewidth}}{Host} \\
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/environment/pdb\_hotswap\textless{}index\textgreater{}\_power1\_scale}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Scaling factor symlink for PDB hot-swap controller input power. Created when the hotswap hwmon driver name is \textbf{lm5066i}; the symlink targets \texttt{\small \$bsp\_path/config/pdb\_hotswap\_scale}.\newline Note: SN6600\_LD (SKU HI193) only. Not created for other hotswap driver types (for example mp5926).} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Scaling factor symlink for PDB hot-swap controller input power. Created when the hotswap hwmon driver name is \textbf{lm5066i}; the symlink targets \texttt{\small \$bsp\_path/config/pdb\_hotswap\_scale}.\newline Note: Created on the platforms that write \texttt{\small config/pdb\_hotswap\_scale}: SN6600\_LD (SKU HI193), SN6810\_LD and SN6800\_LD. Not created for other hotswap driver types (for example mp5926).} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0070.1000} \\
 Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\texttt{\small cat \$bsp\_path/environment/pdb\_hotswap1\_power1\_scale}} \\
@@ -1909,7 +1945,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\tex
 Stack & \multicolumn{3}{p{0.735\linewidth}}{Host} \\
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/environment/pdb\_hotswap\textless{}index\textgreater{}\_curr1\_scale}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Scaling factor symlink for PDB hot-swap controller input current. Created when the hotswap hwmon driver name is \textbf{lm5066i}; the symlink targets \texttt{\small \$bsp\_path/config/pdb\_hotswap\_scale}.\newline Note: SN6600\_LD (SKU HI193) only.} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Scaling factor symlink for PDB hot-swap controller input current. Created when the hotswap hwmon driver name is \textbf{lm5066i}; the symlink targets \texttt{\small \$bsp\_path/config/pdb\_hotswap\_scale}.\newline Note: Created on the platforms that write \texttt{\small config/pdb\_hotswap\_scale}: SN6600\_LD (SKU HI193), SN6810\_LD and SN6800\_LD.} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0070.1000} \\
 Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\texttt{\small cat \$bsp\_path/environment/pdb\_hotswap1\_curr1\_scale}} \\
@@ -2198,7 +2234,7 @@ Description & \multicolumn{3}{p{0.735\linewidth}}{Graceful power off request. hw
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Integer: 0 (normal), 1 (graceful shutdown requested)} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{3.0} \\
-Platforms & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Systems whose power events are signalled through the CPLD: N5100\_LD, N5110\_LD, N5112\_LD (HI162, HI166, HI167, HI169, HI170, HI176, HI177), N6100\_LD (HI180), SN6600 (HI186), SN6600\_LD (HI193), SN6810\_LD (HI183) and SN6800\_LD (HI187, HI188)} \\
+Platforms & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Systems whose power events are signalled through the CPLD: N5100\_LD, N5110\_LD, N5112\_LD (HI162, HI166, HI167, HI169, HI170, HI176, HI177), N6100\_LD (HI180), SN6600 (HI186), SN6600\_LD (HI193), SN6810\_LD (HI183), SN6800\_LD (HI187, HI188) and N7200\_LD (HI194)} \\
 Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Read the node: \texttt{\small cat \$bsp\_path/events/graceful\_pwr\_off}} \\
 \bottomrule
 \end{tabular}
@@ -2408,7 +2444,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Get 
 \toprule
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/firmware/psu\textless{}index\textgreater{}\_fw\_ver}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Get secondary FW version of PSU\textless{}index\textgreater{} For Murata 1500/2000 and Delta 550 the contents of the file is the relevant FW version For all other PSUs - the contents is string "N/A"} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Get secondary FW version of PSU\textless{}index\textgreater{} For Murata 1500/2000/2500, Delta 550/2000/2700/3000 and Acbel 460/1100/2000 the contents of the file is the relevant FW version. For all other PSUs - the contents is string "N/A"} \\
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{version, string} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0020.2000} \\
@@ -2428,7 +2464,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Get 
 \toprule
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/firmware/psu\textless{}index\textgreater{}\_fw\_primary\_ver}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Get primary FW version of PSU\textless{}index\textgreater{} Primary files exist only for Murata. For all other PSUs - the contents is string "N/A"} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Get primary FW version of PSU\textless{}index\textgreater{} For the same Murata, Delta and Acbel models as \texttt{\small psu\textless{}index\textgreater{}\_fw\_ver} the contents is the primary FW version. For all other PSUs - the contents is string "N/A"} \\
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{version, string} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0020.2000} \\
@@ -4285,7 +4321,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Get 
 \toprule
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/system/asic\_health}\newline \texttt{\small \$bsp\_path/system/asic\textless{}N\textgreater{}\_health} (for multi-ASIC systems)} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Get ASIC health status. For multi-ASIC systems (N61XX\_LD family: N6100\_LD), additional nodes exist for each ASIC.\newline Note: SN6600\_LD (SN66XX\_LD) is a single-ASIC system; only \texttt{\small asic\_health} applies (no \texttt{\small asic2\_health}..\texttt{\small asic4\_health} in that configuration).\newline Note: N6100\_LD has 4 ASICs with individual health monitoring: - \texttt{\small asic\_health} (ASIC1), \texttt{\small asic2\_health}, \texttt{\small asic3\_health}, \texttt{\small asic4\_health}} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Get ASIC health status. For multi-ASIC systems (N61XX\_LD family: N6100\_LD; N7XXX\_LD family: N7200\_LD), additional nodes exist for each ASIC.\newline Note: SN6600\_LD (SN66XX\_LD) is a single-ASIC system; only \texttt{\small asic\_health} applies (no \texttt{\small asic2\_health}..\texttt{\small asic4\_health} in that configuration).\newline Note: N6100\_LD has 4 ASICs with individual health monitoring: - \texttt{\small asic\_health} (ASIC1), \texttt{\small asic2\_health}, \texttt{\small asic3\_health}, \texttt{\small asic4\_health}\newline Note: N7200\_LD (HI194) has the same four nodes.} \\
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{health, Integer: 0 (unhealthy), 1 (healthy)} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{1.0 (V.7.0060.1000 for multi-ASIC)} \\
@@ -4483,6 +4519,27 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Set 
 \vspace{3mm}
 ```
 
+### CPU Power Cycle
+
+```{=latex}
+\begin{minipage}{\linewidth}
+\small
+\begin{tabular}{@{}>{\bfseries}p{0.20\linewidth} p{0.245\linewidth} p{0.245\linewidth} p{0.245\linewidth}@{}}
+\toprule
+Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/system/cpu\_pwr\_cycle}} \\
+\midrule
+Description & \multicolumn{3}{p{0.735\linewidth}}{Trigger a power cycle of the CPU only. The NVMe device is power cycled together with the CPU. The node exists where the platform driver defines a \texttt{\small cpu\_pwr\_cycle} register: N6100\_LD (HI180) through the nvsw-host-nvl6 driver, N7200\_LD (HI194) through the nvsw-host-nvl7 driver, and the systems whose mlx-platform register table defines it, among them the N51XX\_LD family, HI159 and Q3401 (HI179). The ASIC stays powered only if the \texttt{\small perst\_en} signal is asserted before the power cycle is triggered.} \\
+Access & \multicolumn{3}{p{0.735\linewidth}}{Write} \\
+Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0070.2930} \\
+\multirow{2}{*}{Arguments} & \textbf{Name} & \textbf{Data type} & \textbf{Values} \\
+ & cycle & Integer & 0/1 \\
+Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Power cycle the CPU: \texttt{\small echo 1 \textgreater{} \$bsp\_path/system/cpu\_pwr\_cycle}} \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\vspace{3mm}
+```
+
 ### Set System Power Down
 
 ```{=latex}
@@ -4513,7 +4570,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Set 
 \toprule
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/system/cpu\_shutdown\_req}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Shutdown request raised towards the CPU. The BMC sets this bit, both from its front panel power button interrupt handler and on a \texttt{\small GracefulPwrOff} Redfish command.\newline On platforms where \texttt{\small hw\_management\_platform\_config.py} defines a monitor entry, hw-mgmt polls this node and invokes \texttt{\small run\_graceful\_pwr\_off\_event} when the value changes, which raises \hyperref[graceful-power-off-event]{\texttt{\small events/graceful\_pwr\_off}} for the NOS. Platforms with this entry are HI162, HI166, HI167, HI169, HI170, HI176, HI177, HI180, HI186, HI193, HI183, HI187 and HI188, as listed in \texttt{\small PLATFORM\_CONFIG}.} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Shutdown request raised towards the CPU. The BMC sets this bit, both from its front panel power button interrupt handler and on a \texttt{\small GracefulPwrOff} Redfish command.\newline On platforms where \texttt{\small hw\_management\_platform\_config.py} defines a monitor entry, hw-mgmt polls this node and invokes \texttt{\small run\_graceful\_pwr\_off\_event} when the value changes, which raises \hyperref[graceful-power-off-event]{\texttt{\small events/graceful\_pwr\_off}} for the NOS. Platforms with this entry are HI162, HI166, HI167, HI169, HI170, HI176, HI177, HI180, HI186, HI193, HI183, HI187, HI188, HI194 and HI195, as listed in \texttt{\small PLATFORM\_CONFIG}.} \\
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Integer: 0 (no request), 1 (shutdown requested)} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only on the host. The BMC side of the node is read/write} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{1.0} \\
@@ -4555,7 +4612,7 @@ Note & \multicolumn{3}{p{0.735\linewidth}}{See also \hyperref[graceful-power-off
 \toprule
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/system/cpu\_power\_off\_ready}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{CPU signal indicating readiness for power off. This attribute is set by the CPU to signal that it has completed shutdown procedures and is ready for the system to power down.} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{CPU signal indicating readiness for power off. This attribute is set by the CPU to signal that it has completed shutdown procedures and is ready for the system to power down. On N6100\_LD (HI180), N7200\_LD (HI194), SN6200\_LD (HI195), SN6600 (HI186), SN6600\_LD (HI193), SN6800\_LD (HI187, HI188) and SN6810\_LD (HI183) the host driver also sets this bit itself when the kernel powers the system off, so a software initiated power off needs no write from the NOS. A halt does not set it.} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read/Write} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{1.0} \\
 \multirow{2}{*}{Arguments} & \textbf{Name} & \textbf{Data type} & \textbf{Values} \\
@@ -4583,6 +4640,7 @@ Release version & \multicolumn{3}{p{0.735\linewidth}}{1.0} \\
  & unlock & Integer & 0/1 \\
 Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Unlock shutdown operations: \texttt{\small echo 1 \textgreater{} \$bsp\_path/system/shutdown\_unlock}} \\
 Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Lock shutdown operations: \texttt{\small echo 0 \textgreater{} \$bsp\_path/system/shutdown\_unlock}} \\
+Note & \multicolumn{3}{p{0.735\linewidth}}{This node does not exist on the systems that use the nvsw-host-spc6 driver: SN6600 (HI186), SN6600\_LD (HI193), SN6800\_LD (HI187, HI188) and SN6810\_LD (HI183). It also does not exist on N7200\_LD (HI194), which uses the nvsw-host-nvl7 driver.} \\
 \bottomrule
 \end{tabular}
 \end{minipage}
@@ -5101,7 +5159,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Get 
 \toprule
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/system/asic\_pg\_fail}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Get ASIC power good failure status. Indicates power sequencing failure on the ASIC.\newline Note: This attribute is for multi-ASIC systems (SN58XX\_LD family, N61XX\_LD family). N6100\_LD has 4 ASICs with individual failure tracking. Exception: This API does not exist on SPC6 systems (SN6600, SN6600\_LD, SN6800\_LD, and SN6810\_LD).} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Get ASIC power good failure status. Indicates power sequencing failure on the ASIC.\newline Note: This attribute is for multi-ASIC systems (SN58XX\_LD family, N61XX\_LD family). N6100\_LD has 4 ASICs with individual failure tracking. Exception: This API does not exist on SN6600, SN6600\_LD, SN6800\_LD and SN6810\_LD. SN6200\_LD (HI195) creates it.} \\
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Status, Integer: 0/1} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0060.1000} \\
@@ -5123,7 +5181,7 @@ Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/syste
 \midrule
 Description & \multicolumn{3}{p{0.735\linewidth}}{Reset the PHY of one CPU management port: \texttt{\small sgmii\_phy2\_reset} is eth0, \texttt{\small sgmii\_phy\_reset} is eth1. Write 0, wait 120 ms, then read the node. If it still reads 0, write 1. \texttt{\small hw-management-phy-recover.sh} does this sequence (see Management PHY Recovery Helper).\newline Note: These attributes are for N51XX\_LD, N6100\_LD, SN6600, SN6600\_LD, SN6800\_LD and SN6810\_LD systems. SN5640 and SN5610 have \texttt{\small sgmii\_phy2\_reset} only.} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read/Write} \\
-Release version & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small sgmii\_phy\_reset} V.7.0030.4000, \texttt{\small sgmii\_phy2\_reset} TBD (first release with this change)} \\
+Release version & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small sgmii\_phy\_reset} V.7.0030.4000, \texttt{\small sgmii\_phy2\_reset} V.7.0070.2930} \\
 \multirow{2}{*}{Arguments} & \textbf{Name} & \textbf{Data type} & \textbf{Values} \\
  & reset & Integer & 0 (assert), 1 (release) \\
 Example & \multicolumn{3}{p{0.735\linewidth}}{Reset the eth0 PHY with a sequence that fits both bit types: \texttt{\small echo 0 \textgreater{} \$bsp\_path/system/sgmii\_phy2\_reset; sleep 0.12; echo 1 \textgreater{} \$bsp\_path/system/sgmii\_phy2\_reset}} \\
@@ -5145,7 +5203,7 @@ Command & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small hw-management-phy-r
 Description & \multicolumn{3}{p{0.735\linewidth}}{Pulse the CPLD PHY reset of one CPU management port with the sequence that fits the port. Use it when the port does not come up at boot and the kernel log shows \texttt{\small amd-xgbe ... ethN: get\_phy\_device failed}. The helper waits for the \texttt{\small hw-management} service to be active, up to 30 seconds by default. It does not open the port: after exit 0 the caller runs \texttt{\small ifup} again. Options come before the port name.} \\
 Options & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small -d}, \texttt{\small --dump-phy}: write a PHY snapshot line (\texttt{\small phy\_id}, driver, link state) to \texttt{\small /var/log/hw-mgmt.trace.log} before and after the pulse. The hw-management dump collects that log.\newline \texttt{\small -t \textless{}seconds\textgreater{}}, \texttt{\small --timeout \textless{}seconds\textgreater{}}: wait time for the \texttt{\small hw-management} service. Default 30. With 0 the helper checks once and does not wait.} \\
 Exit codes & \multicolumn{3}{p{0.735\linewidth}}{0: reset done.\newline 1: usage error.\newline 2: no reset attribute for this port on this system.\newline 3: sysfs write or read failed or timed out, the bit stayed asserted, or a signal interrupted the pulse.\newline 4: \texttt{\small hw-management} service not active within the wait time.} \\
-Release version & \multicolumn{3}{p{0.735\linewidth}}{TBD (first release with this change)} \\
+Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0070.2930} \\
 Example & \multicolumn{3}{p{0.735\linewidth}}{Recover eth0 and bring it up: \texttt{\small hw-management-phy-recover.sh -d eth0 \&\& ifup eth0}} \\
 \bottomrule
 \end{tabular}
@@ -5168,7 +5226,7 @@ Example & \multicolumn{3}{p{0.735\linewidth}}{Recover eth0 and bring it up: \tex
 \toprule
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/system/leakage\textless{}index\textgreater{}}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Get leakage sensor status at the specified index. Detects liquid leaks in liquid-cooled systems.\newline Note: This attribute is for liquid-cooled systems (SN58XX\_LD family, N61XX\_LD family, SN66XX\_LD family). N6100\_LD has 2 leakage sensors, SN5810\_LD has 2, SN5800\_LD has 5. SN6600\_LD: \texttt{\small config/leakage\_counter} is \textbf{2}; the validated sysfs tree may still list \texttt{\small system/leakage1} through \texttt{\small system/leakage5} when the hardware exposes those mlxreg-io channels (see the \texttt{\small leakage\_counter} section note above).} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Get leakage sensor status at the specified index. Detects liquid leaks in liquid-cooled systems.\newline Note: This attribute is for liquid-cooled systems (SN58XX\_LD family, N51XX\_LD family, N61XX\_LD family, SN66XX\_LD family, SN6200\_LD). N6100\_LD has 2 leakage sensors, SN5810\_LD has 2, SN5800\_LD has 5, SN6200\_LD (HI195) has 2. The N51XX\_LD family has 6 (\texttt{\small system/leakage1} to \texttt{\small system/leakage6}), and HI176 and HI177 have 2. SN6600\_LD: \texttt{\small config/leakage\_counter} is \textbf{2}; the validated sysfs tree may still list \texttt{\small system/leakage1} through \texttt{\small system/leakage5} when the hardware exposes those mlxreg-io channels (see the \texttt{\small leakage\_counter} section note above).} \\
 Values & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{index, Integer: 1-X (system dependent); Status, Integer: 0=no leak, 1=leak detected} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0040.3930} \\
@@ -5363,7 +5421,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Read
 Stack & \multicolumn{3}{p{0.735\linewidth}}{BMC (\texttt{\small hw-management-bmc-events.sh}, event \texttt{\small cpu\_temp})} \\
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/thermal/cpu\_temp\_input}} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{Instantaneous \textbf{host CPU} temperature as seen on the \textbf{BMC} image. The BMC early-I2C map binds bus 15 / \texttt{\small 0x4c} to the \textbf{sbtsi} driver (\texttt{\small hw-management-bmc-early-i2c-devices.json}). This is not created by the host thermal events script on the CPU image.} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{Instantaneous \textbf{host CPU} temperature as seen on the \textbf{BMC} image. The \textbf{sbtsi} driver is bound to bus 15 / \texttt{\small 0x4c} while the host is powered on and removed while it is off, so this node exists only while the host is on (\texttt{\small hw-management-bmc-host-i2c-devices.json}). This is not created by the host thermal events script on the CPU image.} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{1.0} \\
 Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\texttt{\small cat \$bsp\_path/thermal/cpu\_temp\_input}} \\
@@ -5383,7 +5441,7 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\tex
 Stack & \multicolumn{3}{p{0.735\linewidth}}{BMC (\texttt{\small hw-management-bmc-events.sh}, event \texttt{\small cpu\_temp})} \\
 Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/thermal/cpu\_temp} (maps to hwmon \texttt{\small temp1\_max});\newline \texttt{\small \$bsp\_path/thermal/cpu\_min} (maps to hwmon \texttt{\small temp1\_min})} \\
 \midrule
-Description & \multicolumn{3}{p{0.735\linewidth}}{High/low limit attributes from the same \textbf{sbtsi} sensor as \texttt{\small cpu\_temp\_input}. \textbf{sbtsi} exposes \texttt{\small temp1\_min}; both symlinks are created on HI189.} \\
+Description & \multicolumn{3}{p{0.735\linewidth}}{High/low limit attributes from the same \textbf{sbtsi} sensor as \texttt{\small cpu\_temp\_input}. \textbf{sbtsi} exposes \texttt{\small temp1\_min}; both symlinks are created on HI189 while the host is powered on.} \\
 Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
 Release version & \multicolumn{3}{p{0.735\linewidth}}{1.0} \\
 Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\texttt{\small cat \$bsp\_path/thermal/cpu\_temp cat \$bsp\_path/thermal/cpu\_min}} \\
@@ -6899,6 +6957,26 @@ Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{\tex
 \vspace{3mm}
 ```
 
+### System part number (BMC)
+
+```{=latex}
+\begin{minipage}{\linewidth}
+\small
+\begin{tabular}{@{}>{\bfseries}p{0.20\linewidth} p{0.245\linewidth} p{0.245\linewidth} p{0.245\linewidth}@{}}
+\toprule
+Stack & \multicolumn{3}{p{0.735\linewidth}}{BMC (\texttt{\small hw-management-bmc-ready.sh})} \\
+Node name & \multicolumn{3}{p{0.735\linewidth}}{\texttt{\small \$bsp\_path/config/pn}} \\
+\midrule
+Description & \multicolumn{3}{p{0.735\linewidth}}{System part number read from the system VPD EEPROM at BMC init: the FRU Board Part Number field, with trailing spaces removed. It is the part number of the system, not of the BMC card. The file is empty until the BMC init has read the EEPROM, and stays empty if the EEPROM cannot be read. Supported on HI189.} \\
+Access & \multicolumn{3}{p{0.735\linewidth}}{Read only} \\
+Release version & \multicolumn{3}{p{0.735\linewidth}}{V.7.0070.2930} \\
+Example & \multicolumn{3}{>{\raggedright\arraybackslash}p{0.735\linewidth}}{Read the system part number: \texttt{\small cat \$bsp\_path/config/pn}} \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\vspace{3mm}
+```
+
 ```{=latex}
 \Needspace{0.35\textheight}
 ```
@@ -6921,24 +6999,25 @@ Validation source: `bmc/usr/usr/bin/hw-management-bmc-get-reset-cause.sh`,
 
 **Stack:** BMC
 
-Exactly **one** of the following files reads **1**; the others read **0** (v2 primary heuristic for
-HI189 / AST2700).
+Exactly **one** of the following files reads **1**; the others read **0** (HI189 / AST2700).
 
 | Node name | Description |
 |-----------|-------------|
-| `$bsp_path/bmc/reset_pwr_cycle` | Power-cycle-like BMC boot (no WDT log; SCU0 EXTRST# set) |
-| `$bsp_path/bmc/reset_soft_reboot` | Warm reboot (WDT logged, or no WDT and EXTRST# clear) |
-| `$bsp_path/bmc/reset_unknown` | WDT log and EXTRST# both set (conflicting / sticky path) |
+| `$bsp_path/bmc/reset_pwr_cycle` | Power-cycle-like BMC boot: SRST# or EXTRST# is set and there is no warm evidence (a watchdog reset log other than WDT7 SW, or an ABR log) |
+| `$bsp_path/bmc/reset_soft_reboot` | Warm reboot: there is warm evidence and SRST# is clear |
+| `$bsp_path/bmc/reset_watchdog` | BMC watchdog expiry: the warm reboot condition holds and the kernel restart reason is `watchdog` (see `raw_wdt_last_restart`) |
+| `$bsp_path/bmc/reset_unknown` | SRST# is set together with warm evidence, or there is neither a power-like nor a warm indication |
 
 **Access:** Read only
 
-**Release version:** V.7.0070.1000
+**Release version:** V.7.0070.1000. `reset_watchdog`: V.7.0070.2934.
 
 **Example:**
 ```bash
 cat $bsp_path/bmc/reset_pwr_cycle
 cat $bsp_path/bmc/reset_soft_reboot
 cat $bsp_path/bmc/reset_unknown
+cat $bsp_path/bmc/reset_watchdog
 ```
 
 ```{=latex}
@@ -6969,6 +7048,13 @@ Hardware domain flags decoded from AST2700 SCU reset-event logs. Each file reads
 | `$bsp_path/bmc/domains/reset_msi` | MSI reset (SCU0) |
 | `$bsp_path/bmc/domains/reset_security_watchdog2` | WDT2 nibble in SCU1 0x080 |
 | `$bsp_path/bmc/domains/reset_others` | No PWRST/WDT/CPU/WDT2 bits set |
+| `$bsp_path/bmc/domains/reset_abr` | ABR (alternate boot recovery) reset log |
+| `$bsp_path/bmc/domains/reset_kernel_reboot` | Kernel restart reason `reboot`, read from `watchdogN/last_restart` |
+| `$bsp_path/bmc/domains/reset_kernel_panic` | Kernel restart reason `panic` |
+| `$bsp_path/bmc/domains/reset_kernel_emergency` | Kernel restart reason `emergency` |
+| `$bsp_path/bmc/domains/reset_wdt_expired` | Kernel restart reason `watchdog` (WDT0 expiry) |
+
+A WDT0 reset looks the same in the reset logs for a reboot, a panic, an emergency restart and an expiry. The four kernel restart reason files tell them apart. All four read **0** when the watchdog `last_restart` attribute is missing or holds another value. The kernel restart reason files are present from V.7.0070.2934. The `last_restart` attribute exists only on a watchdog node that carries the `aspeed,restart-reason-tag` property, which the 6.12 BMC device tree sets on `wdt0`.
 
 **Access:** Read only
 
@@ -6988,9 +7074,11 @@ Raw 32-bit SCU reset-event register values (hex text), written at export time.
 | Node name | SCU source (AST2700) |
 |-----------|----------------------|
 | `$bsp_path/bmc/raw_scu0_reset_event_log0` | SCU0 0x050 |
+| `$bsp_path/bmc/raw_scu0_reset_event_log1` | SCU0 0x060 |
 | `$bsp_path/bmc/raw_scu0_reset_event_log2` | SCU0 0x070 |
 | `$bsp_path/bmc/raw_scu1_reset_event_log0` | SCU1 0x050 |
 | `$bsp_path/bmc/raw_scu1_reset_event_log3` | SCU1 0x080 |
+| `$bsp_path/bmc/raw_wdt_last_restart` | Kernel restart reason string from `watchdogN/last_restart`. The file is absent when the attribute is missing |
 
 **Access:** Read only
 
@@ -7221,6 +7309,7 @@ Platforms on this branch whose copied config has `"tc_version": "2.5"`:
 | Q3401 | HI179 | `tc_config_q3401.json` | `q3401_rd` |
 | SN5610 | HI172 | `tc_config_sn5610.json` | `sn5610` |
 | SN5640 | HI171 | `tc_config_sn5640.json` | `sn5640` |
+| SN6600 | HI186 | `tc_config_sn6600.json` | `sn6600` |
 
 `sn5640_specific()` (board `VMOD0022`) uses `tc_config_sn5640.json` for every SKU other than HI172. SN5400 (HI147) uses `tc_config_msn5400.json` (`2.0`). SN5600d (HI174) uses `tc_config_msn5600d.json` (`2.0`). SN5700 (HI148) sets no thermal config, so it gets `tc_config_not_supported.json` (`2.0`). SN2201 SKUs other than HI168 use `tc_config_msn2201.json` (`2.0`).
 
@@ -7321,6 +7410,8 @@ These drivers publish the standard hwmon attributes (voltage, current, power, te
 Kernel module `mp2975` (`drivers/hwmon/pmbus/mp2975.c`). `MODULE_DESCRIPTION` is "PMBus driver for MPS MP2975 device".
 
 The same module probes `mp2975`, `mp2973`, and `mp2971`. Maximum phases are 8 and 4 for MP2975, 14 and 6 for MP2973, and 8 and 3 for MP2971 (`mp2975_max_phases`). Probe starts at one page and sets `pages` to 2 (`MP2975_PAGE_NUM`) when rail 2 is present. Phase counts and the VID mode are read from the device. `mp2975_identify_vid()` sets the rail to IMVP9, VR12, or VR13. For MP2975 the driver info formats are linear for input voltage and input current, and direct for output voltage, output current, temperature, and power. MP2973 and MP2971 use direct format for output voltage and linear format for input voltage, both currents, temperature, and power. Page 0 reports input voltage, output voltage, input current, output current, input power, output power, temperature, and the matching status bits. Rail 2 receives `MP2975_RAIL2_FUNC` when it is connected.
+
+The over-voltage fault limit is the lower of two thresholds: one referred to the maximum reference voltage and one referred to the current voltage reference. The under-voltage fault limit is referred to the current voltage reference and is never below zero. The driver reads the voltage reference on every request and does not cache the limits, so they follow the reference as it changes at run time. If the over-voltage offset selector holds an unsupported value, the driver reports the first threshold and logs a warning once.
 
 ### mp2888
 
@@ -7444,7 +7535,7 @@ Kernel module `jc42` (`drivers/hwmon/jc42.c`). The I2C id is `jc42`. It reads th
 
 ### sbtsi
 
-I2C id `sbtsi` (the AMD SB-TSI CPU temperature interface). It exposes `temp1_input`, `temp1_max`, and `temp1_min`. Only the BMC stack uses it: the HI189 early-I2C map binds bus 15 / `0x4c` to it, and it is the source of `thermal/cpu_temp_input`, `cpu_temp`, and `cpu_min` (see [Host and BMC software stacks](#host-and-bmc-software-stacks)).
+I2C id `sbtsi` (the AMD SB-TSI CPU temperature interface). It exposes `temp1_input`, `temp1_max`, and `temp1_min`. Only the BMC stack uses it: on HI189 it is bound to bus 15 / `0x4c` while the host is powered on and removed while the host is off, and it is the source of `thermal/cpu_temp_input`, `cpu_temp`, and `cpu_min` (see [Host and BMC software stacks](#host-and-bmc-software-stacks)).
 
 ### drivetemp
 
@@ -7529,3 +7620,5 @@ The identity `mlx-wdt-main` selects `mlxreg_wdt_main_info`, whose options add `W
 - Type 3. Present on systems with the new CPLD, selected by the WD capability bit. The set-time and time-left registers are two bytes. Maximum is `MLXREG_WDT_MAX_TIMEOUT_TYPE3` (65535 seconds). Type 3 uses the type 2 ops.
 
 The action, timeout, time-left, ping, and reset registers are the platform-data entries whose labels contain `action`, `timeout`, `timeleft`, `ping`, and `reset`. `MLXREG_CORE_WD_FEATURE_NOWAYOUT` calls `watchdog_set_nowayout()`, so the watchdog cannot be stopped once started. `MLXREG_CORE_WD_FEATURE_START_AT_BOOT` starts the watchdog in probe and sets `WDOG_HW_RUNNING`. Probe then calls `mlxreg_wdt_check_card_reset()`, which reads the reset register and logs when the watchdog previously reset the CPU.
+
+On the N51XX_LD family, HI159, N6100_LD (HI180) and N7200_LD (HI194), the main watchdog (identity `mlx-wdt-main`) uses the CPU power cycle action instead of the CPU reset action. XDR systems keep the reset action.
