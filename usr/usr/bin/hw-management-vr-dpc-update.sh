@@ -791,13 +791,16 @@ unlock_write_protect()
 
 restore_write_protect()
 {
-	local orig new
+	local rc=$? orig new
 	[[ -n "$WP_ORIG" ]] || return 0
 	orig=$(cfg_to_int "$WP_ORIG") && new=$(cfg_to_int "$WP_VAL") || return 0
 	[[ "$orig" -eq "$new" ]] && return 0
 	i2c_cmd i2cset -y -f "$I2C_BUS" "$dev_addr" "$PAGE" "0x00" &&
-		i2c_cmd i2cset -f -y "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" "$WP_ORIG" bp ||
-		log_info "Warning: failed to restore WRITE_PROTECT $WP_ORIG"
+		i2c_cmd i2cset -f -y "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" "$WP_ORIG" bp &&
+		return 0
+	log_info "ERROR: failed to restore WRITE_PROTECT $WP_ORIG"
+	# Runs from the EXIT trap: a controller left unlocked must not exit 0.
+	[[ "$rc" -ne 0 ]] || exit 1
 }
 
 # Main execution.
