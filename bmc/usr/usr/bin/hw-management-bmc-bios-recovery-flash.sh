@@ -313,6 +313,10 @@ select_spi_bank() {
 	log_step "Select SPI flash bank ${bank}"
 	log_kv "Bank" "${bank} (GPIO CS routing)"
 
+	# Set before the first write so the EXIT trap restores the REC mux even
+	# if a later write fails (cleanup only touches GP_REC, 2>/dev/null).
+	GPIO_SETUP_DONE=1
+
 	case "$bank" in
 	0)
 		write_gpio "$GP_REC" 1 "GP_BMC_REC_SPI_MUX1_SEL"
@@ -328,8 +332,6 @@ select_spi_bank() {
 		die "Invalid flash bank: ${bank} (expected 0 or 1)"
 		;;
 	esac
-
-	GPIO_SETUP_DONE=1
 
 	if [ "$MUX_SETTLE_SEC" -gt 0 ]; then
 		log_info "Mux settle delay ${MUX_SETTLE_SEC}s ..."
