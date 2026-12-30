@@ -668,8 +668,14 @@ validate_crc()
 
 	for i in 0 1; do
 		[[ -n "${CRC_EXP[$i]}" ]] || continue
-		[[ -n "${CRC_READ[$i]}" ]] || continue
+		# No multi-configuration CRC register on this part: nothing to compare.
+		[[ $i -eq 1 && -z "$MFR_CRC_MULTI_CONFIG" ]] && continue
 		compared=$((compared + 1))
+		if [[ -z "${CRC_READ[$i]}" ]]; then
+			log_info "CRC mismatch - ${crc_names[$i]}: device value not read"
+			mismatch_found=true
+			continue
+		fi
 		exp_hex="0x${CRC_EXP[$i]}"
 		exp_n="$(hex_word_to_int "$exp_hex")" || {
 			log_info "CRC mismatch - ${crc_names[$i]}: invalid expected '${CRC_EXP[$i]}'"
@@ -966,13 +972,16 @@ unlock_write_protect()
 
 restore_write_protect()
 {
-	local orig new
+	local rc=$? orig new
 	[[ -n "$WP_ORIG" ]] || return 0
 	orig=$(cfg_to_int "$WP_ORIG") && new=$(cfg_to_int "$WP_VAL") || return 0
 	[[ "$orig" -eq "$new" ]] && return 0
 	i2c_cmd i2cset -y -f "$I2C_BUS" "$dev_addr" "$PAGE" "0x00" &&
-		i2c_cmd i2cset -f -y "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" "$WP_ORIG" b ||
-		log_info "Warning: failed to restore WRITE_PROTECT $WP_ORIG"
+		i2c_cmd i2cset -f -y "$I2C_BUS" "$dev_addr" "$WRITE_PROTECT" "$WP_ORIG" b &&
+		return 0
+	log_info "ERROR: failed to restore WRITE_PROTECT $WP_ORIG"
+	# Runs from the EXIT trap: a controller left unlocked must not exit 0.
+	[[ "$rc" -ne 0 ]] || exit 1
 }
 
 main()
