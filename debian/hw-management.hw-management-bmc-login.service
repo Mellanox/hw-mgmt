@@ -44,8 +44,9 @@ ExecStart=/usr/bin/hw-management-bmc-login.sh
 # for the BMC to serve Redfish for up to REDFISH_TIMEOUT, and then retries the
 # login a few times. Each of those may run the whole flow of the client, with
 # every request on both schemes, the TPM lock waits and password derivations.
-# Keep this above that sum and the overshoot of the last probe.
-RuntimeMaxSec=720
+# Keep this above that sum and the overshoot of the last probe, which covers
+# both usb0 subnets.
+RuntimeMaxSec=780
 
 [Install]
 WantedBy=multi-user.target
