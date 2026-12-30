@@ -2311,7 +2311,7 @@ p4300_specific()
 	if [ ! -e "$devtree_file" ]; then
 		connect_table+=(${p4300_base_connect_table[@]})
 		add_cpu_board_to_connection_table $cpu_bus_offset
-		add_i2c_dynamic_bus_dev_connection_table "${p43002_dynamic_i2c_bus_connect_table[@]}"
+		add_i2c_dynamic_bus_dev_connection_table "${p4300_dynamic_i2c_bus_connect_table[@]}"
 	fi
 	echo 1 > $config_path/global_wp_wait_step
 	echo 20 > $config_path/global_wp_timeout

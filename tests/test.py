@@ -612,6 +612,11 @@ class TestRunner:
                 'cwd': self.tests_dir
             },
             {
+                'name': 'Pytest: hw-management.sh connect tables',
+                'cmd': [sys.executable, '-m', 'pytest', 'offline/test_hw_management_connect_tables.py', '--tb=short'],
+                'cwd': self.tests_dir
+            },
+            {
                 'name': 'Pytest: PSU FW Update Common',
                 'cmd': [sys.executable, '-m', 'pytest', 'offline/test_hw_management_psu_fw_update_common.py', '--tb=short'],
                 'cwd': self.tests_dir
