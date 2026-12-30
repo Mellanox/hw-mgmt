@@ -1167,10 +1167,11 @@ apply_cmd() {
   # Show versions after update for quick confirmation.
   local vr_after
   vr_after="$(read_vr_json_or_die)"
-  print_vr_versions_table "AFTER update" "$vr_after"
+  print_vr_versions_table "AFTER update (running configuration)" "$vr_after"
 
   info "Update completed."
-  info "NOTE: Reboot (or AC cycle) is required to fully apply DPC changes."
+  info "NOTE: Power cycle is required to apply DPC changes, reboot is not enough."
+  info "NOTE: VR versions above may show the previous revision until then."
 }
 
 main() {
