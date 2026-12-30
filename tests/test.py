@@ -582,6 +582,11 @@ class TestRunner:
                 'cwd': self.tests_dir
             },
             {
+                'name': 'Pytest: Devtree power alternatives',
+                'cmd': [sys.executable, '-m', 'pytest', 'offline/test_hw_management_devtree_pwr_alternatives.py', '--tb=short'],
+                'cwd': self.tests_dir
+            },
+            {
                 'name': 'Pytest: Peripheral Updater',
                 'cmd': [sys.executable, '-m', 'pytest', 'offline/test_hw_management_peripheral_updater.py', '--tb=short'],
                 'cwd': self.tests_dir

@@ -1127,7 +1127,7 @@ devtr_check_supported_system_init_alternatives()
 				for key in "${!mqm97xx_alternatives[@]}"; do
 					swb_alternatives["$key"]="${mqm97xx_alternatives["$key"]}"
 				done
-				for key in "${!pwr_type3_alternatives[@]}"; do
+				for key in "${!pwr_type4_alternatives[@]}"; do
 					pwr_alternatives["$key"]="${pwr_type4_alternatives["$key"]}"
 				done
 				;;
