@@ -9,7 +9,7 @@
 DEVTREE_FILE="${DEVTREE_FILE:-/var/run/hw-management/config/devtree}"
 FIRMWARE_BASE="${FIRMWARE_BASE:-/var/run/hw-management/firmware}"
 LOG_TAG="vr_model_version"
-I2C_BUS_OFFSET_FILE="/var/run/hw-management/config/i2c_bus_offset"
+I2C_BUS_OFFSET_FILE="${I2C_BUS_OFFSET_FILE:-/var/run/hw-management/config/i2c_bus_offset}"
 
 # Register addresses for reading model and revision (defaults)
 PAGE_REG=0x00
@@ -601,6 +601,14 @@ show_voltmon_info_json()
             local model_id="N/A"
             local rev_id="N/A"
 
+            # The JSON below reports bus_abs for every device, including the ones
+            # that are not read ("Not supported"/"Unknown device"): default to the
+            # absolute bus for a numeric bus, otherwise the bus as listed.
+            local bus_abs="$bus"
+            if [[ "$bus" =~ ^[0-9]+$ ]]; then
+                bus_abs=$((bus + i2c_bus_offset))
+            fi
+
             local reg_config
             reg_config=$(get_device_registers "$driver_name")
 
@@ -617,7 +625,7 @@ show_voltmon_info_json()
                 local model_page="${reg_array[2]}"
                 local rev_page="${reg_array[3]}"
                 local byte_offset="${reg_array[4]:-0}"
-                local bus_abs=$((bus + i2c_bus_offset))
+                bus_abs=$((bus + i2c_bus_offset))
 
                 local model_result
                 model_result=$(get_model "$bus_abs" "$address" "$model_reg" "$model_page" "$byte_offset" 2>/dev/null)

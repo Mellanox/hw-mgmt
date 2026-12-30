@@ -4,10 +4,10 @@
 # SPDX-License-Identifier: GPL-2.0-only OR BSD-3-Clause
 
 Describe 'VR DPC update entrypoint + read-vr JSON'
-  # Resolve repo root from this spec file location:
-  #   tests/shell/spec/ -> repo root is ../../..
-  spec_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
-  repo_root="$(cd "${spec_dir}/../../.." >/dev/null 2>&1 && pwd -P)"
+  # Resolve repo root from the shellspec project root (tests/shell): the repo
+  # root is ../.. from there. BASH_SOURCE is not usable here because shellspec
+  # evaluates a translated copy of this file.
+  repo_root="$(cd "${SHELLSPEC_PROJECT_ROOT}/../.." >/dev/null 2>&1 && pwd -P)"
 
   dpc_update="${repo_root}/usr/usr/bin/hw-management-dpc-update.sh"
   read_vr="${repo_root}/usr/usr/bin/hw-management-read-vr-model-version.sh"
@@ -26,7 +26,11 @@ EOF
 #!/bin/sh
 exit 0
 EOF
-    chmod +x "${TEST_BINDIR}/i2cget" "${TEST_BINDIR}/i2cset"
+    cat > "${TEST_BINDIR}/i2ctransfer" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+    chmod +x "${TEST_BINDIR}/i2cget" "${TEST_BINDIR}/i2cset" "${TEST_BINDIR}/i2ctransfer"
 
     # Single-line devtree content (space-separated). Use an unsupported device type to avoid I2C reads.
     TEST_DEVTREE="${TEST_TMPDIR}/devtree"
@@ -52,6 +56,29 @@ EOF
       The output should include "\"address\":\"0x40\""
       The output should include "\"model\":\"Not supported\""
       The output should include "\"revision_id\":\"Not supported\""
+    End
+
+    It 'reports the absolute bus (listed bus + i2c_bus_offset) for a numeric bus'
+      set_numeric_bus_env() {
+        echo "tps53679 0x40 5 voltmon-test0" > "$TEST_DEVTREE"
+        echo 3 > "${TEST_TMPDIR}/i2c_bus_offset"
+      }
+      BeforeRun set_numeric_bus_env
+      When run bash -c "PATH='${TEST_BINDIR}':\"\$PATH\" DEVTREE_FILE='${TEST_DEVTREE}' I2C_BUS_OFFSET_FILE='${TEST_TMPDIR}/i2c_bus_offset' bash '${read_vr}' --show --json"
+      The status should be success
+      The output should include "\"device_name\":\"tps53679\""
+      The output should include "\"bus\":\"8\""
+      The output should include "\"model\":\"Not supported\""
+    End
+
+    It 'reports the listed bus unchanged for a numeric bus when there is no offset file'
+      set_numeric_bus_env() {
+        echo "tps53679 0x40 5 voltmon-test0" > "$TEST_DEVTREE"
+      }
+      BeforeRun set_numeric_bus_env
+      When run bash -c "PATH='${TEST_BINDIR}':\"\$PATH\" DEVTREE_FILE='${TEST_DEVTREE}' I2C_BUS_OFFSET_FILE='${TEST_TMPDIR}/missing_offset' bash '${read_vr}' --show --json"
+      The status should be success
+      The output should include "\"bus\":\"5\""
     End
   End
 
@@ -98,7 +125,7 @@ EOF
 
     It 'accepts --verify before tar path'
       build_test_pkg
-      [[ -x /usr/bin/hw-management-read-vr-model-version.sh ]] || Skip "requires /usr/bin/hw-management-read-vr-model-version.sh"
+      Skip if "requires /usr/bin/hw-management-read-vr-model-version.sh" [ ! -x /usr/bin/hw-management-read-vr-model-version.sh ]
       When run bash -c "PATH='${TEST_BINDIR}':\"\$PATH\" DPC_TOOLS_PATHS='${repo_root}/usr/usr/bin' DEVTREE_FILE='${TEST_DEVTREE}' DPC_DEVTREE_PATH='${TEST_DEVTREE}' bash '${dpc_update}' --verify '${TAR_PATH}'"
       The status should be success
       The output should include "VERIFY PASSED."
@@ -106,7 +133,7 @@ EOF
 
     It 'accepts --verify after tar path'
       build_test_pkg
-      [[ -x /usr/bin/hw-management-read-vr-model-version.sh ]] || Skip "requires /usr/bin/hw-management-read-vr-model-version.sh"
+      Skip if "requires /usr/bin/hw-management-read-vr-model-version.sh" [ ! -x /usr/bin/hw-management-read-vr-model-version.sh ]
       When run bash -c "PATH='${TEST_BINDIR}':\"\$PATH\" DPC_TOOLS_PATHS='${repo_root}/usr/usr/bin' DEVTREE_FILE='${TEST_DEVTREE}' DPC_DEVTREE_PATH='${TEST_DEVTREE}' bash '${dpc_update}' '${TAR_PATH}' --verify"
       The status should be success
       The output should include "VERIFY PASSED."
@@ -115,7 +142,7 @@ EOF
 
   Describe 'debug output separation'
     It 'writes debug logs to stderr without contaminating JSON stdout'
-      [[ -x /usr/bin/hw-management-read-vr-model-version.sh ]] || Skip "requires /usr/bin/hw-management-read-vr-model-version.sh"
+      Skip if "requires /usr/bin/hw-management-read-vr-model-version.sh" [ ! -x /usr/bin/hw-management-read-vr-model-version.sh ]
       When run bash -c "PATH='${TEST_BINDIR}':\"\$PATH\" DPC_TOOLS_PATHS='${repo_root}/usr/usr/bin' DEVTREE_FILE='${TEST_DEVTREE}' DPC_DEBUG=1 bash '${dpc_update}' --show --json"
       The status should be success
       The output should start with "["
