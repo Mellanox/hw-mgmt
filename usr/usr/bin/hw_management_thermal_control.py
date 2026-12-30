@@ -4490,6 +4490,7 @@ class ThermalManagement(hw_management_file_op):
             for name, conf in self.dev_err_exclusion_conf.items():
                 conf["curr_err_cnt"] = 0
                 conf["skip_err"] = False
+                conf["skipped_err_cnt"] = 0
 
             for dev_obj in self.dev_obj_list:
                 if self.exit.is_set():
@@ -4525,6 +4526,11 @@ class ThermalManagement(hw_management_file_op):
                             conf["skip_err"] = conf["curr_err_cnt"] < min_num
                             if conf["skip_err"]:
                                 total_err_count -= fault_cnt
+                                conf["skipped_err_cnt"] += fault_cnt
+                            elif conf["skipped_err_cnt"]:
+                                # redundancy exhausted: the errors tolerated so far count again
+                                total_err_count += conf["skipped_err_cnt"]
+                                conf["skipped_err_cnt"] = 0
 
             if self.emergency:
                 self.stop("Emergency stop {}".format(dev_obj.name))
