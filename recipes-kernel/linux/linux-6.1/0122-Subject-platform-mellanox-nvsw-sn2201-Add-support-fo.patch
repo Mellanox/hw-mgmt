@@ -7,11 +7,11 @@ Create and add liquid_cooling flag and ext_pwr_source flag to SKU HI205
 
 Signed-off-by: dni <dni@deltaww.com>
 ---
- drivers/platform/mellanox/nvsw-sn2201.c | 36 ++++++++++++++++++++++---
- 1 file changed, 33 insertions(+), 3 deletions(-)
+ drivers/platform/mellanox/nvsw-sn2201.c |   83 +++++++++++++++++++++++++++++++--
+ 1 file changed, 80 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/platform/mellanox/nvsw-sn2201.c b/drivers/platform/mellanox/nvsw-sn2201.c
-index 64c705f3b..03a90c242 100644
+index 64c705f3b..c22961173 100644
 --- a/drivers/platform/mellanox/nvsw-sn2201.c
 +++ b/drivers/platform/mellanox/nvsw-sn2201.c
 @@ -108,6 +108,8 @@
@@ -23,7 +23,7 @@ index 64c705f3b..03a90c242 100644
  
  #define NVSW_SN2201_CPLD_ASIC_MASK		GENMASK(3, 1)
  #define NVSW_SN2201_CPLD_PSU_MASK		GENMASK(1, 0)
-@@ -158,6 +160,7 @@ struct nvsw_sn2201 {
+@@ -158,6 +160,7 @@
  	int cpld_devs_num;
  	int main_mux_deferred_nr;
  	u8 ext_pwr_source;
@@ -31,7 +31,7 @@ index 64c705f3b..03a90c242 100644
  };
  
  static bool nvsw_sn2201_writeable_reg(struct device *dev, unsigned int reg)
-@@ -559,6 +562,27 @@ struct mlxreg_core_hotplug_platform_data nvsw_sn2201_busbar_hotplug = {
+@@ -559,6 +562,27 @@
  	.deferred_nr = NVSW_SN2201_2ND_MUX_CH3_NR,
  };
  
@@ -53,21 +53,63 @@ index 64c705f3b..03a90c242 100644
 +	.counter = ARRAY_SIZE(nvsw_sn2201_busbar_ld_items),
 +	.cell = NVSW_SN2201_SYS_INT_STATUS_OFFSET,
 +	.mask = NVSW_SN2201_CPLD_AGGR_BUSBAR_LD_MASK_DEF,
-+	.deferred_nr = NVSW_SN2201_2ND_MUX_CH3_NR,
++	.deferred_nr = NVSW_SN2201_MAIN_MUX_CH7_NR,
 +};
 +
  /* SN2201 static devices. */
  static struct i2c_board_info nvsw_sn2201_static_devices[] = {
  	{
-@@ -699,7 +723,6 @@ static struct mlxreg_hotplug_device nvsw_sn2201_busbar_static_brdinfo[] = {
+@@ -699,6 +723,49 @@
  	},
  };
  
--
++/* SN2201 busbar and liquid cooling static board info. */
++static struct mlxreg_hotplug_device nvsw_sn2201_busbar_ld_static_brdinfo[] = {
++	{
++		.brdinfo = &nvsw_sn2201_static_devices[0],
++		.nr = NVSW_SN2201_MAIN_NR,
++	},
++	{
++		.brdinfo = &nvsw_sn2201_static_devices[1],
++		.nr = NVSW_SN2201_MAIN_MUX_CH0_NR,
++	},
++	{
++		.brdinfo = &nvsw_sn2201_static_devices[2],
++		.nr = NVSW_SN2201_MAIN_MUX_CH0_NR,
++	},
++	{
++		.brdinfo = &nvsw_sn2201_static_devices[3],
++		.nr = NVSW_SN2201_MAIN_MUX_CH0_NR,
++	},
++	{
++		.brdinfo = &nvsw_sn2201_static_devices[5],
++		.nr = NVSW_SN2201_MAIN_MUX_CH5_NR,
++	},
++	{
++		.brdinfo = &nvsw_sn2201_static_devices[6],
++		.nr = NVSW_SN2201_MAIN_MUX_CH5_NR,
++	},
++	{
++		.brdinfo = &nvsw_sn2201_static_devices[8],
++		.nr = NVSW_SN2201_MAIN_MUX_CH6_NR,
++	},
++	{
++		.brdinfo = &nvsw_sn2201_static_devices[9],
++		.nr = NVSW_SN2201_MAIN_MUX_CH6_NR,
++	},
++	{
++		.brdinfo = &nvsw_sn2201_static_devices[10],
++		.nr = NVSW_SN2201_MAIN_MUX_CH7_NR,
++	},
++	{
++		.brdinfo = &nvsw_sn2201_static_devices[11],
++		.nr = NVSW_SN2201_MAIN_MUX_CH1_NR,
++	},
++};
+ 
  /* LED default data. */
  static struct mlxreg_core_data nvsw_sn2201_led_data[] = {
- 	{
-@@ -1075,7 +1098,10 @@ static int nvsw_sn2201_config_init(struct nvsw_sn2201 *nvsw_sn2201, void *regmap
+@@ -1075,7 +1142,10 @@
  	nvsw_sn2201->led_data = &nvsw_sn2201_led;
  	nvsw_sn2201->wd_data = &nvsw_sn2201_wd;
  	if (nvsw_sn2201->ext_pwr_source)
@@ -79,7 +121,7 @@ index 64c705f3b..03a90c242 100644
  	else
  		nvsw_sn2201->hotplug_data = &nvsw_sn2201_hotplug;
  
-@@ -1305,11 +1331,15 @@ static int nvsw_sn2201_probe(struct platform_device *pdev)
+@@ -1305,18 +1375,25 @@
  	sku = dmi_get_system_info(DMI_PRODUCT_SKU);
  	if (!strcmp(sku, "HI168"))
  		nvsw_sn2201->ext_pwr_source = 1;
@@ -96,6 +138,18 @@ index 64c705f3b..03a90c242 100644
  	if (ret)
  		return ret;
  
+ 	nvsw_sn2201->main_mux_deferred_nr = NVSW_SN2201_MAIN_MUX_DEFER_NR;
+ 	nvsw_sn2201->main_mux_devs = nvsw_sn2201_main_mux_brdinfo;
+ 	nvsw_sn2201->cpld_devs = nvsw_sn2201_cpld_brdinfo;
+-	if (nvsw_sn2201->ext_pwr_source) {
++	if (nvsw_sn2201->liquid_cooling) {
++		nvsw_sn2201->sn2201_devs = nvsw_sn2201_busbar_ld_static_brdinfo;
++		nvsw_sn2201->sn2201_devs_num = ARRAY_SIZE(nvsw_sn2201_busbar_ld_static_brdinfo);
++	} else if (nvsw_sn2201->ext_pwr_source) {
+ 		nvsw_sn2201->sn2201_devs = nvsw_sn2201_busbar_static_brdinfo;
+ 		nvsw_sn2201->sn2201_devs_num = ARRAY_SIZE(nvsw_sn2201_busbar_static_brdinfo);
+ 	} else {
+
 -- 
 2.47.3
 
