@@ -24,6 +24,9 @@
 #  14. gpio_get: reads value from mocked sysfs file
 #  15. gpio_get: returns 1 for empty gpio number
 #  16. gpio_base_for_chip_id: unknown chip id returns 1
+#  17. bmc_init_sysfs_gpio: out pin with value 1/0 is configured by writing
+#      "high"/"low" to direction (no bare "out" glitch); "out" without value
+#      and "in" pins keep the plain direction write
 #
 # Environment (optional):
 #   GPIO_SET_SCRIPT — path to hw-management-bmc-gpio-set.sh
@@ -350,6 +353,79 @@ if [[ "$rc" -eq 1 ]]; then
     ok "gpio_base_for_chip_id(unknown_chip_xyz): returns 1"
 else
     fail "gpio_base_for_chip_id(unknown_chip_xyz): expected 1, got $rc"
+fi
+
+# ── bmc_init_sysfs_gpio: output pins must not glitch low ─────────────────────
+#
+# Writing "out" to a sysfs GPIO direction file drives the pin LOW immediately.
+# For an output with a configured value the direction must therefore be set
+# with "high"/"low" (atomic direction + value).  This runs the real
+# bmc_init_sysfs_gpio() from the script (only the hard-coded paths are
+# redirected) and records every gpio_dir/gpio_set call in order.
+
+echo ""
+echo "== bmc_init_sysfs_gpio: out pins use high/low (no low glitch) =="
+
+JSON_PARSER="$REPO_BMC/usr/usr/bin/hw-management-bmc-json-parser.sh"
+INIT_GPIO="$WORK/init_gpio"
+INIT_SYS="$INIT_GPIO/sys"
+mkdir -p "$INIT_SYS/gpiochip100" "$INIT_SYS/gpiochip432"
+echo 208 >"$INIT_SYS/gpiochip100/ngpio"; echo 100 >"$INIT_SYS/gpiochip100/base"
+echo 24  >"$INIT_SYS/gpiochip432/ngpio"; echo 432 >"$INIT_SYS/gpiochip432/base"
+# Pre-create the gpio dirs so gpio_export is a no-op (expander offsets 1,2,3).
+for g in 433 434 435; do mkdir -p "$INIT_SYS/gpio$g"; done
+
+cat >"$INIT_GPIO/pins.json" <<'JSON'
+{
+	"pins": [
+		{ "chip": "expander24", "offset": 1, "direction": "out", "value": 1 },
+		{ "chip": "expander24", "offset": 2, "direction": "out", "value": 0 },
+		{ "chip": "expander24", "offset": 3, "direction": "out" },
+		{ "chip": "expander24", "offset": 4, "direction": "in" }
+	]
+}
+JSON
+mkdir -p "$INIT_SYS/gpio436"
+
+# Redirect hard-coded paths of the real script into the mock tree.
+sed -e "s#/sys/class/gpio#$INIT_SYS#g" \
+    -e "s#/usr/bin/hw-management-bmc-json-parser.sh#$JSON_PARSER#g" \
+    "$GPIO_SET_SCRIPT" >"$INIT_GPIO/gpio-set-redirected.sh"
+
+CALL_LOG="$INIT_GPIO/calls.log"
+: >"$CALL_LOG"
+(
+    PATH="$MOCK_BIN:$PATH"
+    GPIO_PINS_CONFIG="$INIT_GPIO/pins.json"
+    # shellcheck source=/dev/null
+    source "$INIT_GPIO/gpio-set-redirected.sh"
+    # Wrap the real helpers so the ORDER of sysfs writes is recorded.
+    eval "$(declare -f gpio_dir | sed '1s/gpio_dir/real_gpio_dir/')"
+    eval "$(declare -f gpio_set | sed '1s/gpio_set/real_gpio_set/')"
+    gpio_dir() { echo "direction $1 $2" >>"$CALL_LOG"; real_gpio_dir "$@"; }
+    gpio_set() { echo "value $1 $2" >>"$CALL_LOG"; real_gpio_set "$@"; }
+    bmc_init_sysfs_gpio
+) >"$INIT_GPIO/run.out" 2>&1
+
+expect_calls() {
+    local pin="$1" want="$2" desc="$3" got
+    got=$(grep -E "^(direction|value) $pin " "$CALL_LOG" | awk '{print $1":"$3}' | paste -sd, -)
+    if [[ "$got" == "$want" ]]; then
+        ok "$desc: writes '$got'"
+    else
+        fail "$desc: expected '$want', got '$got'"
+    fi
+}
+# 433 = out/value 1, 434 = out/value 0, 435 = out/no value, 436 = in
+expect_calls 433 "direction:high" "out + value 1 -> direction=high only"
+expect_calls 434 "direction:low"  "out + value 0 -> direction=low only"
+expect_calls 435 "direction:out"  "out without value -> unchanged direction=out"
+expect_calls 436 "direction:in"   "in -> unchanged direction=in"
+
+if grep -Eq '^direction (433|434) out$' "$CALL_LOG"; then
+    fail "bare 'out' written to a pin that has a value (pin glitches low)"
+else
+    ok "no bare 'out' written to pins that have a value"
 fi
 
 # ── summary ──────────────────────────────────────────────────────────────────

@@ -236,9 +236,19 @@ bmc_init_sysfs_gpio()
 		abs_gpio=$((base + off))
 
 		gpio_export "$abs_gpio" || true
-		gpio_dir "$abs_gpio" "$dir" || true
-		if [ "$dir" = "out" ] && [ -n "$val" ]; then
-			gpio_set "$abs_gpio" "$val" || true
+		if [ "$dir" = "out" ] && { [ "$val" = "1" ] || [ "$val" = "0" ]; }; then
+			# Writing "out" drives the pin low immediately; "high"/"low" set
+			# direction and initial value atomically (no glitch).
+			if [ "$val" = "1" ]; then
+				gpio_dir "$abs_gpio" "high" || true
+			else
+				gpio_dir "$abs_gpio" "low" || true
+			fi
+		else
+			gpio_dir "$abs_gpio" "$dir" || true
+			if [ "$dir" = "out" ] && [ -n "$val" ]; then
+				gpio_set "$abs_gpio" "$val" || true
+			fi
 		fi
 
 		i=$((i + 1))
