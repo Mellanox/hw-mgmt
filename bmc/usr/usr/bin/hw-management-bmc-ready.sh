@@ -106,7 +106,12 @@ bmc_ready_sequence()
 {
 	bmc_debug_step "bmc_ready_sequence: start (wait standby, reset cause, EEPROM, A2D, hook post)"
 
-	wait_bmc_standby_ready 10 1
+	# On timeout keep going (unchanged), but remember it so the "init done"
+	# marker is not written and the next run retries the init sequence.
+	if ! wait_bmc_standby_ready 10 1; then
+		BMC_STBY_WAIT_FAILED=1
+		logger -t "${LOG_TAG}" -p daemon.warning "BMC standby not ready; init continues but will not be marked done"
+	fi
 
 	# Export BMC reset cause (SCU / U-Boot env) to /var/run/hw-management/bmc/.
 	if ! hw-management-bmc-get-reset-cause.sh; then
@@ -239,6 +244,12 @@ bmc_init_main()
 	echo 1 > /run/hw-management/system/GP_BMC_WP_CTRL_GPIO_L
 
 	bmc_debug_trace_teardown
+
+	# 2: init ran to the end but standby-ready was never seen (do not mark done).
+	if [ "${BMC_STBY_WAIT_FAILED:-0}" = "1" ]; then
+		return 2
+	fi
+	return 0
 )
 
 # Presence of config/ alone is not a reliable "already initialized" signal (early prep may mkdir it empty).
@@ -247,8 +258,14 @@ BMC_INIT_DONE="$config_path/.hw-management-bmc-init-done"
 ## Main
 if [ ! -f "$BMC_INIT_DONE" ]; then
 	mkdir -p "$config_path"
-	if bmc_init_main; then
+	bmc_init_main
+	init_rc=$?
+	if [ "$init_rc" -eq 0 ]; then
 		: >"$BMC_INIT_DONE"
+	elif [ "$init_rc" -eq 2 ]; then
+		# Not a hard failure: exiting non-zero would block units that
+		# Require= hw-management-bmc-init.service (boot-complete).
+		echo "[WARN] BMC standby not ready; not marking $BMC_INIT_DONE (init will be retried on next run)"
 	else
 		echo "[ERROR] bmc_init_main failed; not marking $BMC_INIT_DONE"
 		exit 1
