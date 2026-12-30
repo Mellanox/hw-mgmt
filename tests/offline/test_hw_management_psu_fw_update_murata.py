@@ -9,6 +9,7 @@ import hw_management_psu_fw_update_murata as psu_murata
 import sys
 import os
 import pytest
+from types import SimpleNamespace
 from unittest.mock import patch, MagicMock
 
 # Add source directory to path
@@ -150,6 +151,39 @@ class TestCheckPowerSupplyStatus:
 
             # Should handle gracefully
             psu_murata.check_power_supply_status(i2c_bus=5, i2c_addr=0x58)
+
+
+class TestUnreadableRevisionAfterUpdate:
+    """A PSU whose FW revision cannot be read after the update must be reported as a failure"""
+
+    def _run(self, revisions):
+        args = SimpleNamespace(skip_redundancy_check=False, i2c_bus=5)
+        with patch.object(psu_murata, 'args', args, create=True), \
+                patch.object(psu_murata, 'read_murata_fw_revision', side_effect=revisions), \
+                patch.object(psu_murata, 'check_power_supply_status'), \
+                patch.object(psu_murata, 'enter_bootload_mode'), \
+                patch.object(psu_murata, 'poll_upgrade_status',
+                             side_effect=["POLL_STATUS_SUCCSESS", "POLL_STATUS_NOTACTIVE"]), \
+                patch.object(psu_murata, 'burn_fw_file'), \
+                patch.object(psu_murata, 'end_of_file'), \
+                patch.object(psu_murata, 'power_supply_reset'), \
+                patch.object(psu_murata.psu_upd_cmn, 'pmbus_page_nopec'), \
+                patch.object(psu_murata.time, 'sleep'):
+            with pytest.raises(SystemExit) as exc:
+                psu_murata.murata_update(5, 0x58, False, "fw.bin", True)
+        return exc.value.code
+
+    def test_unreadable_revision_fails(self, capsys):
+        assert self._run(["1.0", None]) == 1
+        assert "FW Update successful." not in capsys.readouterr().out
+
+    def test_changed_revision_succeeds(self, capsys):
+        assert self._run(["1.0", "1.1"]) == 0
+        assert "FW Update successful." in capsys.readouterr().out
+
+    def test_same_revision_fails(self, capsys):
+        assert self._run(["1.0", "1.0"]) == 1
+        assert "FW version not changed." in capsys.readouterr().out
 
 
 if __name__ == '__main__':

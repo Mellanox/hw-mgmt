@@ -142,5 +142,54 @@ class TestHeaderParsing:
         assert psu_delta.FW_HEADER["write_time"] == 20
 
 
+class TestUnreadableRevisionAfterUpdate:
+    """A PSU whose FW revision cannot be read after the update must be reported as a failure"""
+
+    def _run_acbel_460(self, revisions):
+        with patch.object(psu_delta, 'read_mfr_fw_revision', side_effect=revisions), \
+                patch.object(psu_delta, 'write_mfr_fw_upload_mode_acbel_460'), \
+                patch.object(psu_delta, 'read_mfr_fw_upload_status_acbel_460', return_value="ISP No Error"), \
+                patch.object(psu_delta, 'acbel_460_fw_file_burn'), \
+                patch.object(psu_delta.time, 'sleep'):
+            with pytest.raises(SystemExit) as exc:
+                psu_delta.update_acbel_460(5, 0x58, "fw.bin")
+        return exc.value.code
+
+    def _run_delta(self, tmp_path, revisions):
+        fw = tmp_path / "fw.bin"
+        fw.write_bytes(b"\0" * 64)
+        with patch.object(psu_delta, 'read_mfr_fw_revision', side_effect=revisions), \
+                patch.object(psu_delta, 'write_mfr_fw_upload_mode'), \
+                patch.object(psu_delta, 'read_mfr_fw_upload_mode', return_value="Enter Firmware upload mode."), \
+                patch.object(psu_delta, 'read_mfr_fw_upload_status', return_value="Full image received."), \
+                patch.object(psu_delta, 'delta_fw_file_burn'), \
+                patch.object(psu_delta, 'parse_header_delta'), \
+                patch.object(psu_delta.psu_upd_cmn, 'pmbus_read_mfr_model', return_value="DPS-550AB"), \
+                patch.object(psu_delta.time, 'sleep'):
+            with pytest.raises(SystemExit) as exc:
+                psu_delta.update_delta(5, 0x58, str(fw))
+        return exc.value.code
+
+    def test_acbel_460_unreadable_revision_fails(self, capsys):
+        assert self._run_acbel_460(["1.0.0.0", None]) == 1
+        assert "FW Update successful." not in capsys.readouterr().out
+
+    def test_acbel_460_changed_revision_succeeds(self, capsys):
+        assert self._run_acbel_460(["1.0.0.0", "1.0.0.1"]) == 0
+        assert "FW Update successful." in capsys.readouterr().out
+
+    def test_acbel_460_same_revision_fails(self, capsys):
+        assert self._run_acbel_460(["1.0.0.0", "1.0.0.0"]) == 1
+        assert "FW version not changed." in capsys.readouterr().out
+
+    def test_delta_unreadable_revision_fails(self, tmp_path, capsys):
+        assert self._run_delta(tmp_path, ["1.0.0", None]) == 1
+        assert "FW Update successful." not in capsys.readouterr().out
+
+    def test_delta_changed_revision_succeeds(self, tmp_path, capsys):
+        assert self._run_delta(tmp_path, ["1.0.0", "1.0.1"]) == 0
+        assert "FW Update successful." in capsys.readouterr().out
+
+
 if __name__ == '__main__':
     pytest.main([__file__, '-v', '--tb=short'])
