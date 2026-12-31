@@ -19,7 +19,7 @@ Signed-off-by: Felix Radensky <fradensky@nvidia.com>
  2 files changed, 5 insertions(+)
 
 diff --git a/drivers/platform/mellanox/nvsw-core.c b/drivers/platform/mellanox/nvsw-core.c
-index 1bd2dfc62..cae5fa675 100644
+index 86aaf8635..123f09e7d 100644
 --- a/drivers/platform/mellanox/nvsw-core.c
 +++ b/drivers/platform/mellanox/nvsw-core.c
 @@ -39,6 +39,7 @@
@@ -38,14 +38,14 @@ index 1bd2dfc62..cae5fa675 100644
  	case NVSW_REG_GP0_RO_OFFSET:
  	case NVSW_REG_GP1_RO_OFFSET:
  	case NVSW_REG_GP2_RO_OFFSET:
-@@ -325,6 +327,7 @@
+@@ -329,6 +331,7 @@
  	case NVSW_REG_CPLD7_PN_OFFSET:
  	case NVSW_REG_CPLD7_PN1_OFFSET:
  	case NVSW_REG_RESET_GP2_OFFSET:
 +	case NVSW_REG_RESET_GP3_OFFSET:
  	case NVSW_REG_GP0_RO_OFFSET:
  	case NVSW_REG_GP1_RO_OFFSET:
- 	case NVSW_REG_GPCOM0_OFFSET:
+ 	case NVSW_REG_GP2_RO_OFFSET:
 diff --git a/drivers/platform/mellanox/nvsw.h b/drivers/platform/mellanox/nvsw.h
 index b45b5df54..fea09e9a7 100644
 --- a/drivers/platform/mellanox/nvsw.h

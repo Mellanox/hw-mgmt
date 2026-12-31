@@ -48,7 +48,7 @@ index 0230613a9..b30b4808b 100644
 +obj-$(CONFIG_NVSW_HOST_NVL7) += nvsw-host-nvl7.o nvsw-core.o
  obj-$(CONFIG_NVSW_SN2201) += nvsw-sn2201.o
 diff --git a/drivers/platform/mellanox/nvsw-core.c b/drivers/platform/mellanox/nvsw-core.c
-index cae5fa675..edac07aa1 100644
+index 123f09e7d..8854b53dc 100644
 --- a/drivers/platform/mellanox/nvsw-core.c
 +++ b/drivers/platform/mellanox/nvsw-core.c
 @@ -65,6 +65,8 @@ static bool nvsw_writeable_reg(struct device *dev, unsigned int reg)
@@ -70,16 +70,16 @@ index cae5fa675..edac07aa1 100644
  	case NVSW_REG_ASIC4_HEALTH_OFFSET:
  	case NVSW_REG_ASIC4_EVENT_OFFSET:
  	case NVSW_REG_ASIC4_MASK_OFFSET:
-@@ -366,6 +371,9 @@ static bool nvsw_volatile_reg(struct device *dev, unsigned int reg)
+@@ -372,6 +377,9 @@ static bool nvsw_volatile_reg(struct device *dev, unsigned int reg)
  	case NVSW_REG_ASIC3_HEALTH_OFFSET:
  	case NVSW_REG_ASIC3_EVENT_OFFSET:
  	case NVSW_REG_ASIC3_MASK_OFFSET:
 +	case NVSW_REG_ASIC5_HEALTH_OFFSET:
 +	case NVSW_REG_ASIC5_EVENT_OFFSET:
 +	case NVSW_REG_ASIC5_MASK_OFFSET:
- 	case NVSW_REG_VR1_ALERT_OFFSET:
- 	case NVSW_REG_VR1_ALERT_EVENT_OFFSET:
- 	case NVSW_REG_VR1_ALERT_MASK_OFFSET:
+ 	case NVSW_REG_ASIC4_HEALTH_OFFSET:
+ 	case NVSW_REG_ASIC4_EVENT_OFFSET:
+ 	case NVSW_REG_ASIC4_MASK_OFFSET:
 diff --git a/drivers/platform/mellanox/nvsw-host-nvl7.c b/drivers/platform/mellanox/nvsw-host-nvl7.c
 new file mode 100644
 index 000000000..4455bf127
