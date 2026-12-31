@@ -2654,6 +2654,12 @@ n51xxld_specific()
 		;;
 	esac
 
+	# Kernels 5.10 and 6.1 carry a backported mp2891 driver which reports
+	# PMBUS_READ_PIN on rail 1 only, shifting the power attribute numbering.
+	if [[ $(uname -r) == 5.10.* || $(uname -r) == 6.1.* ]]; then
+		lm_sensors_config="${lm_sensors_config%.conf}_6.1.conf"
+	fi
+
 	echo 2 > $config_path/clk_brd_num
 	echo $cpld_num > $config_path/cpld_num
 	psu_count=0
