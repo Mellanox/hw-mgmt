@@ -24,8 +24,8 @@ Signed-off-by: Vadim Pasternak <vadimp@nvidia.com>
  Documentation/hwmon/mp2891.rst | 128 ++++++++++
  drivers/hwmon/pmbus/Kconfig    |   9 +
  drivers/hwmon/pmbus/Makefile   |   1 +
- drivers/hwmon/pmbus/mp2891.c   | 430 +++++++++++++++++++++++++++++++++
- 4 files changed, 568 insertions(+)
+ drivers/hwmon/pmbus/mp2891.c   | 431 +++++++++++++++++++++++++++++++++
+ 4 files changed, 569 insertions(+)
  create mode 100644 Documentation/hwmon/mp2891.rst
  create mode 100644 drivers/hwmon/pmbus/mp2891.c
 
@@ -197,10 +197,10 @@ index baab12bbf..cc4e09cc4 100644
  obj-$(CONFIG_SENSORS_TPS40422)	+= tps40422.o
 diff --git a/drivers/hwmon/pmbus/mp2891.c b/drivers/hwmon/pmbus/mp2891.c
 new file mode 100644
-index 000000000..8e551b9c5
+index 000000000..0cf40accd
 --- /dev/null
 +++ b/drivers/hwmon/pmbus/mp2891.c
-@@ -0,0 +1,430 @@
+@@ -0,0 +1,431 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + * Hardware monitoring driver for MPS Multi-phase Digital VR Controllers(MP2891)
@@ -233,11 +233,11 @@ index 000000000..8e551b9c5
 +
 +#define MP2891_MFR_OVUV_DIV2_R1		BIT(13)
 +#define MP2891_MFR_OVP_REF_SEL_R1	BIT(12)
-+#define MP2891_MFR_OVP_DELTA_R1		GENAMSK(11, 8)
++#define MP2891_MFR_OVP_DELTA_R1		GENMASK(11, 8)
 +#define MP2891_MFR_OVP_ABS_LIMIT_R1	GENMASK(8, 0)
 +#define MP2891_MFR_OVP_DELTA_DEFAULT	500
 +#define MP2891_MFR_UVP_REF_SEL_R1	BIT(12)
-+#define MP2891_MFR_UVP_DELTA_R1		GENAMSK(11, 8)
++#define MP2891_MFR_UVP_DELTA_R1		GENMASK(11, 8)
 +#define MP2891_MFR_UVP_ABS_LIMIT_R1	GENMASK(8, 0)
 +#define MP2891_MFR_UVP_OFFSET_DEFAULT	(-5000)
 +#define MP2891_MFR_OVP_OFFSET_DEFAULT	5000
@@ -302,7 +302,7 @@ index 000000000..8e551b9c5
 +		ret = PB_VOUT_MODE_DIRECT;
 +		break;
 +	default:
-+		ret = -EINVAL;
++		ret = -ENODATA;
 +		break;
 +	}
 +
@@ -331,8 +331,10 @@ index 000000000..8e551b9c5
 +		return DIV_ROUND_CLOSEST(((ret & GENMASK(9, 0)) * 1000), MP2975_VIN_UNIT);
 +	case PMBUS_OT_WARN_LIMIT:
 +	case PMBUS_OT_FAULT_LIMIT:
-+		return (pmbus_read_word_data(client, page, phase, reg) & GENMASK(7, 0)) -
-+			MP2975_TEMP_LIMIT_OFFSET;
++		ret = pmbus_read_word_data(client, page, phase, reg);
++		if (ret < 0)
++			return ret;
++		return (ret & GENMASK(7, 0)) - MP2975_TEMP_LIMIT_OFFSET;
 +	case PMBUS_VIN_OV_FAULT_LIMIT:
 +		ret = pmbus_read_word_data(client, page, phase, reg);
 +		if (ret <= 0)
@@ -355,7 +357,6 @@ index 000000000..8e551b9c5
 +		return ret <= 0 ? ret : DIV_ROUND_CLOSEST((ret & GENMASK(7, 0)) *
 +							   MP2975_IOUT_UC_LIMIT_SCALE,
 +							  MP2975_IOUT_UC_LIMIT_UNIT);
-+			return ret;
 +	case PMBUS_READ_PIN:
 +		/*
 +		 * From some unknown reason the vendor decide to re-purpose command
@@ -456,7 +457,7 @@ index 000000000..8e551b9c5
 +
 +	/*
 +	 * Obtain vid_step from MP2891_MFR_VOUT_LOOP_CTRL register:
-+	 * bit 13 = 1, the vid_step is below 2.5mV/LSB;
++	 * bit 13 = 1, the vid_step is 2.5mV/LSB;
 +	 * bit 13 = 0, the vid_step is defined by bits 15:14:
 +	 * 00b - 6.25mV/LSB, 01b - 5mV/LSB, 10b - 2mV/LSB, 11b - 1mV
 +	 */
@@ -476,7 +477,7 @@ index 000000000..8e551b9c5
 +		data->vid_step[page] = 100;
 +		break;
 +	default:
-+		data->vid_step[page] = 250;
++		data->vid_step[page] = 625;
 +		break;
 +	}
 +
