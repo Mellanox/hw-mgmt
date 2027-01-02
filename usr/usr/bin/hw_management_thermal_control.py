@@ -355,7 +355,7 @@ SENSOR_DEF_CONFIG = {
                          "pwm_min": 30, "pwm_max": 100, "val_min": "!70000", "val_max": "105000", 
                          "val_lcrit": 0, "val_hcrit": 150000, "poll_time": 3, "input_smooth_level": 1
                         },
-    r'dpu\d+_sodimm\d+': {"type": "thermal_sensor",
+    r'dpu\d+_sodimm\d*': {"type": "thermal_sensor",
                          "pwm_min": 30, "pwm_max": 70
                         },
     r'dpu\d+_drivetemp': {"type": "thermal_sensor",
@@ -3212,7 +3212,7 @@ class ThermalManagement(hw_management_file_op):
                           r'hotswap\d+': "add_hotswap_sensor",
                           r'bmc': "add_bmc_sensor",
                           r'dpu\d*_cpu': "add_DPU_cpu_sensor",
-                          r'dpu\d*_sodimm\d+': "add_DPU_sodimm_sensor",
+                          r'dpu\d*_sodimm\d*': "add_DPU_sodimm_sensor",
                           r'dpu\d*_drivetemp': "add_DPU_drivetemp_sensor",
                           r'dpu\d*_voltmon\d+': "add_DPU_voltmon_sensor",
                           r'dpu\d*_cx_amb': "add_DPU_cx_amb_sensor",
@@ -4240,7 +4240,7 @@ class ThermalManagement(hw_management_file_op):
 
     # ----------------------------------------------------------------------
     def add_DPU_sodimm_sensor(self, name):
-        res = re.match(r'(dpu\d+)_(sodimm\d+)', name)
+        res = re.match(r'(dpu\d+)_(sodimm\d*)', name)
         if res:
             dpu_idx = res.group(1)
             sodmm_idx = res.group(2)
